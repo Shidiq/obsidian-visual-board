@@ -46,12 +46,13 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
   - `model.ts`: operasi node dan edge, tidak memutasi input
   - `columns.ts`: penataan Column; `content.ts`: checklist, link, data drop
   - `geometry.ts`: kamera, resize, kurva edge
-  - `session.ts`: undo/redo, status dirty, deteksi konflik, rename
+  - `nesting.ts`: jejak board (aman terhadap siklus) dan pencarian; `paths.ts`: nama berkas yang masih kosong
+  - `session.ts`: undo/redo (termasuk berkas yang ikut pindah), status dirty, deteksi konflik, rename
   - `sync.ts`: urutan simpan, muat ulang, salinan konflik, snapshot. Semua tulisan ke board lewat sini
 - `src/obsidian/`: adapter vault, view, settings, commands
 - `src/ui/`: render dan interaksi
   - `board-canvas.ts`: kamera, seleksi, gesture. Semua edit lewat `commit()`, yang juga menata Column
-  - `board-renderer.ts`: DOM node dan edge; `card-content.ts`: isi kartu; `inline-editor.ts`: edit teks
+  - `board-renderer.ts`: DOM node dan edge; `card-content.ts`: isi kartu; `inline-editor.ts`: edit teks; `unsorted-panel.ts`: panel Unsorted
 
 ## Perintah
 

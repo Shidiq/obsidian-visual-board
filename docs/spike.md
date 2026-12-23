@@ -61,6 +61,12 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 - Drag dari file explorer membawa `text/plain` dan `text/uri-list` berisi satu alamat `obsidian://open?vault=…&file=…` per baris, juga untuk pilihan banyak berkas. Ekstensi `.md` tidak disertakan. `dragManager` internal tidak diperlukan.
 - Event `drop` dan `dragover` sampai ke view tanpa dicegat Obsidian. Diuji dengan `DataTransfer` asli dari file explorer, tetapi gerakan drag-nya disimulasikan.
 
+### 7. Temuan tambahan di Fase 4
+
+- Berkas yang di-rename lewat `renameFile` sudah pindah sebelum dialog "Update links" dijawab. Kartu dari Unsorted ditambahkan begitu event `rename` datang, tanpa menunggu dialog. Diuji dengan dialog terbuka, termasuk untuk undo.
+- `leaf.setViewState` dengan `state.trail` ikut masuk riwayat navigasi, sehingga tombol back Obsidian bekerja antar-board.
+- Input lewat CDP macet selama jendela Obsidian tertutup jendela lain (`visibilityState: hidden`). Pastikan jendela vault uji terlihat sebelum uji otomatis.
+
 ## Konsekuensi desain
 
 1. Plugin hanya boleh membuat empat tipe node standar. Data tambahan ditaruh sebagai field, bukan tipe baru.

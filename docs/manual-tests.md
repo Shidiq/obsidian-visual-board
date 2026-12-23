@@ -25,3 +25,15 @@ Pasang build terbaru ke vault uji dengan `npm run install-test`, lalu matikan da
 7. Pilih satu kartu, tarik salah satu titik ungu di sisinya ke kartu lain. Klik dua kali garisnya untuk memberi label; klik lalu Backspace untuk menghapusnya.
 8. Klik **Add note**, beri nama, lalu Enter. Klik dua kali kartunya untuk membuka catatan.
 9. Klik biasa `Boards/Main` di file explorer. Semua kartu, Column, dan garis tampil di Canvas bawaan.
+
+## Fase 4: navigasi dan Unsorted
+
+1. Buka `Boards/Main`, klik dua kali kartu "Cycle A", lalu kartu "Cycle B" di dalamnya. Jejak `Main > Cycle A > Cycle B` tampil di kiri atas.
+2. Klik dua kali kartu "Cycle A" di dalam Cycle B. Jejaknya kembali ke `Main > Cycle A`, tidak bertambah panjang.
+3. Klik `Main` di jejak untuk kembali.
+4. Tekan Cmd+F, ketik `rename test`, lalu Enter. Kamera berpindah ke kartu "Rename Me".
+5. Klik **Add board**, beri nama, lalu klik dua kali kartunya.
+6. Seret `Clipping` dari panel Unsorted ke board. Berkasnya pindah ke folder `Boards`.
+7. Tekan Cmd+Z. Kartunya hilang dan berkasnya kembali ke `Unsorted`.
+8. Sembunyikan panel dengan tombol di kepala panel, buka board lain, lalu tampilkan lagi.
+9. Buka Settings → Visual Board dan ganti folder Unsorted. Panel langsung mengikuti.
