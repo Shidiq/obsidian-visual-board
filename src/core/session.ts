@@ -11,11 +11,24 @@ export type Reconciliation =
   | { kind: "unchanged" }
   | { kind: "reload" | "conflict"; disk: ParseResult };
 
+/** A file to move, as part of undoing or redoing an edit. */
+export interface FileMove {
+  /** Where the file is now. */
+  path: string;
+  target: string;
+}
+
+/** A state to return to, and the files that must move along. */
+interface Step {
+  board: Board;
+  moves: FileMove[];
+}
+
 /** One open board: its undo history and its relation to the file on disk. */
 export class BoardSession {
   private present: Board;
-  private past: Board[] = [];
-  private future: Board[] = [];
+  private past: Step[] = [];
+  private future: Step[] = [];
   /** The last disk content we know of. */
   private base: Board;
   /** Content handed out for writing. It may reach disk before we hear about it. */
@@ -43,25 +56,22 @@ export class BoardSession {
     return this.future.length > 0;
   }
 
-  edit(next: Board): void {
+  /** If the edit came with moved files, pass the moves that would take them back. */
+  edit(next: Board, undoMoves: FileMove[] = []): void {
     if (jsonEqual(next, this.present)) return;
-    this.past.push(this.present);
+    this.past.push({ board: this.present, moves: undoMoves });
     this.future = [];
     this.present = next;
   }
 
-  undo(): void {
-    const previous = this.past.pop();
-    if (!previous) return;
-    this.future.push(this.present);
-    this.present = previous;
+  /** Returns the file moves the caller must carry out. */
+  undo(): FileMove[] {
+    return this.travel(this.past, this.future);
   }
 
-  redo(): void {
-    const next = this.future.pop();
-    if (!next) return;
-    this.past.push(this.present);
-    this.present = next;
+  /** Returns the file moves the caller must carry out. */
+  redo(): FileMove[] {
+    return this.travel(this.future, this.past);
   }
 
   /** Replaces the board with the disk version. Old undo steps would revert outside changes. */
@@ -81,8 +91,10 @@ export class BoardSession {
     this.present = update(this.present);
     this.base = update(this.base);
     this.pending = this.pending && update(this.pending);
-    this.past = this.past.map(update);
-    this.future = this.future.map(update);
+    for (const step of [...this.past, ...this.future]) {
+      step.board = update(step.board);
+      for (const move of step.moves) if (move.path === from) move.path = to;
+    }
   }
 
   /** Call whenever the file changed. Never touches the local board; the caller acts on the result. */
@@ -107,6 +119,15 @@ export class BoardSession {
     if (result.kind !== "unchanged" || !this.dirty) return result;
     this.pending = this.present;
     return { kind: "write", text: serializeBoard(this.present) };
+  }
+
+  private travel(from: Step[], to: Step[]): FileMove[] {
+    const step = from.pop();
+    if (!step) return [];
+    // Both sides start at the current path; renamePath keeps them right once the file moves.
+    to.push({ board: this.present, moves: step.moves.map(({ path }) => ({ path, target: path })) });
+    this.present = step.board;
+    return step.moves.map((move) => ({ ...move }));
   }
 }
 

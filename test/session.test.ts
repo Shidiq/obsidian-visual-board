@@ -200,6 +200,41 @@ describe("renamed files", () => {
   });
 });
 
+describe("edits that also moved files", () => {
+  const card = (file: string) => ({ ...textNode("f"), type: "file", file });
+  /** A clip was moved from Unsorted to Boards, then its card was added. */
+  const placed = () => {
+    const s = new BoardSession(boardOf("a"));
+    s.edit(addNodes(s.board, [card("Boards/clip.md")]), [{ path: "Boards/clip.md", target: "Unsorted/clip.md" }]);
+    return s;
+  };
+
+  it("undo removes the card and asks for the file to go back; redo does the reverse", () => {
+    const s = placed();
+    expect(s.undo()).toEqual([{ path: "Boards/clip.md", target: "Unsorted/clip.md" }]);
+    expect(s.board).toEqual(boardOf("a"));
+    s.renamePath("Boards/clip.md", "Unsorted/clip.md");
+    expect(s.redo()).toEqual([{ path: "Unsorted/clip.md", target: "Boards/clip.md" }]);
+    s.renamePath("Unsorted/clip.md", "Boards/clip.md");
+    expect(s.board.nodes[1]?.file).toBe("Boards/clip.md");
+    expect(s.undo()).toEqual([{ path: "Boards/clip.md", target: "Unsorted/clip.md" }]);
+  });
+
+  it("finds the file under its new name after a later rename", () => {
+    const s = placed();
+    s.renamePath("Boards/clip.md", "Notes/better.md");
+    expect(s.undo()).toEqual([{ path: "Notes/better.md", target: "Unsorted/clip.md" }]);
+    s.renamePath("Notes/better.md", "Unsorted/clip 1.md");
+    expect(s.redo()).toEqual([{ path: "Unsorted/clip 1.md", target: "Notes/better.md" }]);
+  });
+
+  it("reports no moves for ordinary edits and at either end", () => {
+    const s = new BoardSession(boardOf("a"));
+    move(s, "a", 1);
+    expect([s.undo(), s.undo(), s.redo(), s.redo()]).toEqual([[], [], [], []]);
+  });
+});
+
 it("names conflict copies next to the board, without characters sync targets reject", () => {
   const at = new Date("2026-12-23T06:53:00.123Z");
   expect(conflictPath("Boards/My.board.canvas", at)).toBe(
