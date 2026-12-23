@@ -6,7 +6,9 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "npm run typecheck && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2022 --outfile=dist/main.js && cp manifest.json styles.css dist/",
+    "install-test": "npm run build && mkdir -p \"$HOME/Documents/VaultTest-VisualBoard/.obsidian/plugins/visual-board\" && cp dist/* \"$HOME/Documents/VaultTest-VisualBoard/.obsidian/plugins/visual-board/\""
   },
   "devDependencies": {
     "esbuild": "0.28.2",

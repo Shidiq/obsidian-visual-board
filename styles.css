@@ -1,0 +1,207 @@
+.workspace-leaf-content .vb-view {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.vb-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background-color: var(--canvas-background, var(--background-primary));
+  background-image: radial-gradient(circle, var(--canvas-dot-pattern, var(--background-modifier-border)) 1px, transparent 1px);
+}
+
+.vb-canvas:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+.vb-canvas.is-pannable {
+  cursor: grab;
+}
+
+.is-broken > .vb-canvas,
+.is-broken > .vb-controls {
+  display: none;
+}
+
+.vb-world,
+.vb-layer,
+.vb-edges,
+.vb-node,
+.vb-frame,
+.vb-marquee,
+.vb-edge-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.vb-world {
+  transform-origin: 0 0;
+}
+
+.vb-edges {
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.vb-edge {
+  fill: none;
+  stroke: var(--vb-accent, var(--text-faint));
+  stroke-width: 2px;
+}
+
+.vb-edge-label {
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.vb-edge-label:empty {
+  display: none;
+}
+
+.vb-node {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 12px 16px;
+  border: 1px solid var(--vb-accent, var(--background-modifier-border));
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.vb-node.has-color {
+  background-color: color-mix(in srgb, var(--vb-accent) 10%, var(--background-primary));
+}
+
+.vb-node.is-selected {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.vb-node[data-type="group"] {
+  overflow: visible;
+  background-color: color-mix(in srgb, var(--vb-accent, var(--text-faint)) 7%, transparent);
+}
+
+.vb-group-label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding-bottom: 4px;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vb-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vb-title {
+  font-weight: var(--font-semibold);
+}
+
+.vb-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+.vb-frame {
+  pointer-events: none;
+}
+
+.vb-handle {
+  --vb-size: calc(12px / var(--vb-zoom, 1));
+  position: absolute;
+  width: var(--vb-size);
+  height: var(--vb-size);
+  margin: calc(var(--vb-size) / -2);
+  pointer-events: auto;
+}
+
+.vb-handle[data-handle*="n"] { top: 0; }
+.vb-handle[data-handle*="s"] { top: 100%; }
+.vb-handle[data-handle*="w"] { left: 0; }
+.vb-handle[data-handle*="e"] { left: 100%; }
+
+.vb-handle[data-handle="n"],
+.vb-handle[data-handle="s"] {
+  left: 0;
+  width: 100%;
+  margin-inline: 0;
+  cursor: ns-resize;
+}
+
+.vb-handle[data-handle="e"],
+.vb-handle[data-handle="w"] {
+  top: 0;
+  height: 100%;
+  margin-block: 0;
+  cursor: ew-resize;
+}
+
+.vb-handle[data-handle="ne"],
+.vb-handle[data-handle="sw"] {
+  z-index: 1;
+  cursor: nesw-resize;
+}
+
+.vb-handle[data-handle="nw"],
+.vb-handle[data-handle="se"] {
+  z-index: 1;
+  cursor: nwse-resize;
+}
+
+.vb-handle[data-handle="ne"],
+.vb-handle[data-handle="sw"],
+.vb-handle[data-handle="nw"],
+.vb-handle[data-handle="se"] {
+  border: calc(2px / var(--vb-zoom, 1)) solid var(--interactive-accent);
+  border-radius: 50%;
+  background-color: var(--background-primary);
+}
+
+.vb-marquee {
+  border: 1px solid var(--interactive-accent);
+  background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.vb-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+}
+
+.vb-controls button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.vb-error {
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: 0 24px;
+}
