@@ -1,9 +1,0 @@
-{
-  "id": "visual-board-spike",
-  "name": "Visual Board Spike",
-  "version": "0.0.1",
-  "minAppVersion": "1.14.4",
-  "description": "Throwaway plugin that verifies Phase 0 assumptions. Read-only.",
-  "author": "Shidiq",
-  "isDesktopOnly": true
-}

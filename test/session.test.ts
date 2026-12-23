@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { serializeBoard } from "../src/core/canvas";
 import { addNodes, updateNodes } from "../src/core/model";
 import { BoardSession, conflictPath } from "../src/core/session";
-import unknownFields from "../spike/fixtures/unknown-fields.canvas?raw";
+import unknownFields from "./fixtures/unknown-fields.canvas?raw";
 import { boardOf, mustParse, textNode } from "./helpers";
 
 const move = (session: BoardSession, id: string, x: number) => {

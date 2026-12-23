@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isCanvasNode, jsonEqual, parseBoard, serializeBoard } from "../src/core/canvas";
-import unknownFields from "../spike/fixtures/unknown-fields.canvas?raw";
+import unknownFields from "./fixtures/unknown-fields.canvas?raw";
 import nativeAfterDrag from "./fixtures/native-after-drag.canvas?raw";
 import nativeNestedValues from "./fixtures/native-nested-values.canvas?raw";
 import { mustParse } from "./helpers";

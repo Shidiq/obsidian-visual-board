@@ -23,7 +23,7 @@ describe("nodes", () => {
     expect(after.nodes).toEqual([{ ...textNode("a", 5), xField: { deep: 1 } }, textNode("b")]);
     expect(after.xTop).toBe(true);
     expect(after.nodes[1]).toBe(before.nodes[1]);
-    expect(before.nodes[0]?.x).toBe(0);
+    expect(before.nodes[0].x).toBe(0);
   });
 
   it("removes nodes together with their edges only", () => {

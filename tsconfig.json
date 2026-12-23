@@ -9,5 +9,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "spike/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }
