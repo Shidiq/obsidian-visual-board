@@ -46,6 +46,7 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
   - `model.ts`: operasi node dan edge, tidak memutasi input
   - `columns.ts`: penataan Column; `content.ts`: checklist, link, data drop
   - `geometry.ts`: kamera, resize, kurva edge
+  - `keyboard.ts`: navigasi dan geser kartu lewat keyboard
   - `nesting.ts`: jejak board (aman terhadap siklus) dan pencarian; `paths.ts`: nama berkas yang masih kosong
   - `session.ts`: undo/redo (termasuk berkas yang ikut pindah), status dirty, deteksi konflik, rename
   - `sync.ts`: urutan simpan, muat ulang, salinan konflik, snapshot. Semua tulisan ke board lewat sini
@@ -54,12 +55,19 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
   - `board-canvas.ts`: kamera, seleksi, gesture. Semua edit lewat `commit()`, yang juga menata Column
   - `board-renderer.ts`: DOM node dan edge; `card-content.ts`: isi kartu; `inline-editor.ts`: edit teks; `unsorted-panel.ts`: panel Unsorted
 
+## Jebakan yang sudah pernah terjadi
+
+- Obsidian menampilkan setiap `aria-label` sebagai tooltip. Untuk area besar, pakai `aria-labelledby` ke teks tersembunyi.
+- Setiap lapisan board butuh stacking context sendiri. Tanpa itu, Column menutupi kartunya.
+- Area scroll di banyak kartu sekaligus memotong frame rate hingga setengahnya.
+- Nama berkas di macOS tidak membedakan huruf besar-kecil. Cek nama yang sudah dipakai lewat `vault.adapter.exists`.
+
 ## Perintah
 
 - `npm test`, `npm run lint`, `npm run typecheck`
 - `npm run build`: type-check dan bundle ke `dist/`
 - `npm run install-test`: build lalu salin ke vault uji. Muat ulang dengan `obsidian vault="VaultTest-VisualBoard" plugin:reload id=visual-board`
 
-Uji manual per fase: `docs/manual-tests.md`.
+Uji manual per fase: `docs/manual-tests.md`. Hasil ukur performa: `docs/performance.md`.
 
 `typescript` di-pin ke 6.0.x karena `typescript-eslint` belum mendukung 7. `obsidian` di-pin ke 1.14.4 karena npm tidak punya 1.15.x dan aplikasi yang terpasang 1.15.1.

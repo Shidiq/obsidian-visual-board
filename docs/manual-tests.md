@@ -37,3 +37,13 @@ Pasang build terbaru ke vault uji dengan `npm run install-test`, lalu matikan da
 7. Tekan Cmd+Z. Kartunya hilang dan berkasnya kembali ke `Unsorted`.
 8. Sembunyikan panel dengan tombol di kepala panel, buka board lain, lalu tampilkan lagi.
 9. Buka Settings → Visual Board dan ganti folder Unsorted. Panel langsung mengikuti.
+
+## Fase 5: keyboard dan instalasi
+
+1. Buka `Boards/Main`, tekan Enter, lalu Tab beberapa kali. Pilihan berpindah antar-kartu dan kamera mengikuti.
+2. Tekan tombol panah, lalu Shift+panah. Kartu bergeser.
+3. Tekan Enter di kartu teks, ketik, lalu Escape. Tekan Enter di kartu board: board-nya terbuka.
+4. Pilih kartu di dalam Column, tekan panah bawah. Urutannya bertukar.
+5. Tekan Escape, lalu Tab. Fokus pindah ke tombol di kanan atas.
+6. Pilih satu catatan panjang, lalu scroll di atasnya. Yang bergerak isi kartunya, bukan board.
+7. Ikuti bagian "Instalasi manual" di README untuk vault uji lain.
