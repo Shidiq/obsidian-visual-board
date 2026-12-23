@@ -7,10 +7,6 @@ class SpikeView extends FileView {
     return VIEW_TYPE;
   }
 
-  canAcceptExtension(extension: string): boolean {
-    return extension === "canvas";
-  }
-
   async onLoadFile(file: TFile): Promise<void> {
     const raw = await this.app.vault.read(file);
     const nodes = (JSON.parse(raw) as { nodes?: unknown[] }).nodes ?? [];
