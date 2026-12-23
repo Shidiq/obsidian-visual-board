@@ -41,6 +41,13 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 - Berlaku untuk board terbuka maupun tertutup. Pada board tertutup hanya path yang berubah; node tak dikenal tetap ada.
 - Dengan setting bawaan (`alwaysUpdateLinks: false`), dialog "Update links" muncul jika ada link, dan promise `renameFile` menunggu jawabannya.
 
+### 4. Temuan tambahan di Fase 1
+
+- Canvas bawaan membuat board baru sebagai berkas **0 byte**, lalu menulis `{}` saat ditutup. String kosong adalah board kosong yang sah, bukan JSON rusak.
+- Aturan formatnya: objek atau list ditulis satu baris, kecuali jika salah satu isinya objek, list, atau `null`.
+- Edge tanpa `fromSide`/`toSide` dilengkapi dan berkasnya ditulis ulang saat ditutup. Edge buatan plugin harus selalu punya keduanya.
+- Board keluaran serializer kita (10 node, 3 edge, termasuk field `visualBoardColumn`) tampil utuh di Canvas bawaan dan tidak ditulis ulang saat ditutup.
+
 ## Konsekuensi desain
 
 1. Plugin hanya boleh membuat empat tipe node standar. Data tambahan ditaruh sebagai field, bukan tipe baru.

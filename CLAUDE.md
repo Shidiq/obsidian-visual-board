@@ -18,7 +18,7 @@ Komunikasi dalam Bahasa Indonesia; kode, komentar, dan commit dalam bahasa Inggr
 3. `.canvas` (JSON Canvas 1.0) adalah source of truth posisi dan relasi, dan selalu bisa dibuka di Canvas bawaan.
 4. Isi catatan di `.md` (node `file`); kartu singkat dan checklist di node `text`.
 5. Nested board = node `file` ke `.canvas` lain.
-6. Sidecar `<nama>.visual.json` hanya untuk data tanpa padanan; punya `schemaVersion`, dikunci node `id`, dibuat hanya jika berisi.
+6. Tanpa sidecar (mengganti keputusan 6 di prompt, disetujui 2026-12-23). Data tanpa padanan JSON Canvas disimpan sebagai field berawalan `visualBoard` langsung di node, bernilai primitif supaya node tetap satu baris. Column ditandai `visualBoardColumn: true` di node `group`. Board harus tetap terbuka normal jika field itu hilang.
 7. Posisi kamera di local storage Obsidian, bukan di vault.
 8. TypeScript strict, esbuild, Vitest, npm. Tanpa framework UI dan runtime dependency.
 9. `isDesktopOnly: true`, tetapi tanpa API Node/Electron di kode plugin.
@@ -37,17 +37,21 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
 - JSON rusak: tampilkan error read-only, jangan ganti dengan board kosong.
 - Snapshot sebelum tulisan pertama tiap sesi, maksimal 10 per board.
 - Hapus kartu hanya menghapus node. Jangan ubah frontmatter catatan yang sudah ada.
-- Sidecar ikut saat board di-rename. Siklus nested board tidak boleh menyebabkan infinite loop.
+- Siklus nested board tidak boleh menyebabkan infinite loop.
 
 ## Arsitektur
 
-- `src/core/`: logika murni, tidak boleh mengimpor `obsidian`
+- `src/core/`: logika murni, tidak boleh mengimpor `obsidian` (dijaga ESLint)
+  - `canvas.ts`: parse, serialize, perbandingan isi
+  - `model.ts`: operasi node dan edge, tidak memutasi input
+  - `session.ts`: undo/redo, status dirty, deteksi konflik. Semua tulisan ke disk lewat `beginSave` di dalam `Vault.process`
 - `src/obsidian/`: adapter vault, view, settings, commands
 - `src/ui/`: render dan interaksi
 
 ## Perintah
 
 - `./spike/install.sh`: type-check, build, dan salin plugin spike ke vault uji
-- `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`: belum ada, dibuat di Fase 1
+- `npm run lint`, `npm run typecheck`, `npm test`
+- `npm run build`: belum ada, dibuat di Fase 2 bersama `src/main.ts`
 
-`obsidian` di-pin ke 1.14.4 karena npm tidak punya 1.15.x dan aplikasi yang terpasang 1.15.1.
+`typescript` di-pin ke 6.0.x karena `typescript-eslint` belum mendukung 7. `obsidian` di-pin ke 1.14.4 karena npm tidak punya 1.15.x dan aplikasi yang terpasang 1.15.1.
