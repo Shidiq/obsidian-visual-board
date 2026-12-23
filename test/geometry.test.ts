@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  boundsOf, edgeCurve, fitCamera, intersects, rectBetween, resizeRect, toWorld, zoomAt,
+  boundsOf, edgeCurve, fitCamera, intersects, nearestSide, rectBetween, resizeRect, toWorld, zoomAt,
 } from "../src/core/geometry";
 import { withGroupMembers } from "../src/core/model";
 import { textNode } from "./helpers";
@@ -56,6 +56,14 @@ describe("rectangles", () => {
     expect([tiny.x + tiny.width, tiny.y + tiny.height]).toEqual([200, 100]);
     expect(Math.min(tiny.width, tiny.height)).toBeGreaterThan(0);
   });
+});
+
+it("finds the side closest to a point, relative to the card's shape", () => {
+  const wide = rect(0, 0, 400, 100);
+  expect(nearestSide(wide, { x: 380, y: 50 })).toBe("right");
+  expect(nearestSide(wide, { x: 200, y: 10 })).toBe("top");
+  expect(nearestSide(wide, { x: 5, y: 60 })).toBe("left");
+  expect(nearestSide(wide, { x: 210, y: 95 })).toBe("bottom");
 });
 
 describe("edgeCurve", () => {

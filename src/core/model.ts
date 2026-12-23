@@ -1,5 +1,6 @@
 import { isCanvasNode, type Board, type CanvasNode, type JsonObject } from "./canvas";
-import { contains, type Side } from "./geometry";
+import { isMember } from "./columns";
+import type { Point, Side, Size } from "./geometry";
 
 /** Every function returns a new board and leaves its input untouched, which undo relies on. */
 
@@ -11,6 +12,16 @@ export function createId(): string {
 /** Merges a patch; a field set to undefined is removed. */
 const merge = (item: JsonObject, patch: JsonObject): JsonObject =>
   Object.fromEntries(Object.entries({ ...item, ...patch }).filter(([, value]) => value !== undefined));
+
+export const newNode = (type: string, at: Point, size: Size, fields: JsonObject): CanvasNode => ({
+  id: createId(),
+  type,
+  ...fields,
+  x: Math.round(at.x),
+  y: Math.round(at.y),
+  width: size.width,
+  height: size.height,
+});
 
 export const addNodes = (board: Board, nodes: CanvasNode[]): Board => ({
   ...board,
@@ -31,12 +42,12 @@ export function updateNodes(
   };
 }
 
-/** Like native Canvas: a group carries every node that lies fully inside it. */
+/** Like native Canvas: a group carries the nodes inside it. */
 export function withGroupMembers(board: Board, ids: Iterable<string>): Set<string> {
   const selected = new Set(ids);
   const nodes = board.nodes.filter(isCanvasNode);
   const groups = nodes.filter((node) => node.type === "group" && selected.has(node.id));
-  const members = nodes.filter((node) => groups.some((group) => contains(group, node)));
+  const members = nodes.filter((node) => groups.some((group) => isMember(group, node)));
   return new Set([...selected, ...members.map((node) => node.id)]);
 }
 

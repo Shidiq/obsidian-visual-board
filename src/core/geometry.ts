@@ -105,11 +105,18 @@ const DIRECTIONS: Record<Side, Point> = {
 
 const isSide = (value: unknown): value is Side => typeof value === "string" && Object.hasOwn(DIRECTIONS, value);
 
-const center = (rect: Rect): Point => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
+export const center = (rect: Rect): Point => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
 
 function facingSide(from: Rect, to: Rect): Side {
   const dx = center(to).x - center(from).x;
   const dy = center(to).y - center(from).y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "bottom" : "top";
+}
+
+export function nearestSide(rect: Rect, point: Point): Side {
+  const dx = (point.x - center(rect).x) / rect.width;
+  const dy = (point.y - center(rect).y) / rect.height;
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
   return dy >= 0 ? "bottom" : "top";
 }
