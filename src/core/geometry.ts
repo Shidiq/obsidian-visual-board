@@ -55,6 +55,22 @@ export function fitCamera(bounds: Rect, viewport: Size): Camera {
   };
 }
 
+/** Pans as little as possible to show a rectangle. */
+export function scrollIntoView(camera: Camera, rect: Rect, viewport: Size): Camera {
+  const shift = (start: number, size: number, available: number) => {
+    const end = start + size;
+    if (start < FIT_PADDING) return FIT_PADDING - start;
+    // Never push the start out of view, even when the card is larger than the viewport.
+    return end > available - FIT_PADDING ? -Math.min(end - available + FIT_PADDING, start - FIT_PADDING) : 0;
+  };
+  const { x, y, zoom } = camera;
+  return {
+    x: x + shift(x + rect.x * zoom, rect.width * zoom, viewport.width),
+    y: y + shift(y + rect.y * zoom, rect.height * zoom, viewport.height),
+    zoom,
+  };
+}
+
 export function boundsOf(rects: Rect[]): Rect | null {
   if (rects.length === 0) return null;
   const x = Math.min(...rects.map((r) => r.x));
