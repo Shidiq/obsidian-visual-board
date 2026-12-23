@@ -10,17 +10,21 @@ import {
   addEdge, addNodes, createId, duplicateNodes, newNode, removeEdges, removeNodes, updateEdges, updateNodes,
   withGroupMembers,
 } from "../core/model";
+import type { FileMove } from "../core/session";
 import { BoardRenderer, place } from "./board-renderer";
 import type { CardContent } from "./card-content";
 import { InlineEditor, type EditorOptions } from "./inline-editor";
 
 export interface BoardHost {
-  edit(board: Board): void;
+  /** Moves are the file moves that undoing this edit must reverse. */
+  edit(board: Board, undoMoves?: FileMove[]): void;
   undo(): void;
   redo(): void;
   openFile(path: string): void;
   openLink(link: string, sourcePath: string): void;
   createNote(): void;
+  createBoard(): void;
+  search(): void;
   /** Returns false when the dragged data holds nothing for this board. */
   drop(data: DataTransfer, at: Point): boolean;
 }
@@ -81,6 +85,7 @@ export class BoardCanvas extends Component {
     view("zoom-in", "Zoom in", () => { this.zoomBy(ZOOM_STEP); });
     view("zoom-out", "Zoom out", () => { this.zoomBy(1 / ZOOM_STEP); });
     view("maximize", "Zoom to fit", () => { this.fit(); });
+    view("search", "Search", () => { this.host.search(); });
     this.undoButton = view("undo-2", "Undo", () => { this.host.undo(); });
     this.redoButton = view("redo-2", "Redo", () => { this.host.redo(); });
 
@@ -88,6 +93,7 @@ export class BoardCanvas extends Component {
     create("sticky-note", "Add text card", () => { this.addText("", TEXT_SIZE); });
     create("list-checks", "Add checklist", () => { this.addText("- [ ] ", CHECKLIST_SIZE); });
     create("file-plus", "Add note", () => { this.host.createNote(); });
+    create("layout-template", "Add board", () => { this.host.createBoard(); });
     create("rows-3", "Add column", () => { this.addColumn(); });
   }
 
@@ -160,6 +166,15 @@ export class BoardCanvas extends Component {
     this.camera = bounds ? fitCamera(bounds, this.viewport()) : { x: 0, y: 0, zoom: 1 };
   }
 
+  /** Brings cards into view and selects them. */
+  reveal(ids: string[]): void {
+    const targets = this.nodes().filter((node) => ids.includes(node.id));
+    const bounds = boundsOf(targets);
+    if (!bounds) return;
+    this.camera = fitCamera(bounds, this.viewport());
+    this.select(targets.map((node) => node.id));
+  }
+
   selectAll(): void {
     this.select(this.nodes().map((node) => node.id));
   }
@@ -191,7 +206,7 @@ export class BoardCanvas extends Component {
   }
 
   /** Adds cards centred on a point, or in the middle of the view. */
-  add(cards: { type: string; size: Size; fields: Record<string, unknown> }[], at?: Point): CanvasNode[] {
+  add(cards: { type: string; size: Size; fields: Record<string, unknown> }[], at?: Point, undoMoves?: FileMove[]): CanvasNode[] {
     const { width, height } = this.viewport();
     let { x, y } = at ?? toWorld(this.view, { x: width / 2, y: height / 2 });
     const added: CanvasNode[] = [];
@@ -204,7 +219,7 @@ export class BoardCanvas extends Component {
       x += OFFSET;
       y += OFFSET;
     }
-    this.commit(addNodes(this.board, added));
+    this.commit(addNodes(this.board, added), undoMoves);
     this.select(added.map((node) => node.id));
     return added;
   }
@@ -230,8 +245,8 @@ export class BoardCanvas extends Component {
     };
   }
 
-  private commit(board: Board): void {
-    this.host.edit(layoutColumns(board));
+  private commit(board: Board, undoMoves?: FileMove[]): void {
+    this.host.edit(layoutColumns(board), undoMoves);
   }
 
   private nodes(): CanvasNode[] {

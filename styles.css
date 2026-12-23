@@ -1,7 +1,107 @@
 .workspace-leaf-content .vb-view {
-  position: relative;
+  display: flex;
   padding: 0;
   overflow: hidden;
+}
+
+.vb-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.vb-trail {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 100px);
+  overflow-x: auto;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+
+.vb-trail button {
+  height: auto;
+  padding: 4px 8px;
+  box-shadow: none;
+  background: none;
+  color: var(--text-muted);
+}
+
+.vb-trail button:hover {
+  color: var(--text-normal);
+}
+
+.vb-trail .vb-icon {
+  display: flex;
+  margin: 0;
+}
+
+.vb-unsorted {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  border-left: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+}
+
+.vb-unsorted.is-collapsed {
+  width: auto;
+}
+
+.is-collapsed > .vb-unsorted-list,
+.is-collapsed .vb-title {
+  display: none;
+}
+
+.vb-unsorted-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.vb-unsorted-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.vb-unsorted-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  cursor: grab;
+}
+
+.vb-unsorted-item img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-s);
+  object-fit: cover;
+}
+
+.vb-unsorted-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vb-search-board {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
 }
 
 .vb-canvas {
@@ -23,8 +123,8 @@
   cursor: grab;
 }
 
-.is-broken > .vb-canvas,
-.is-broken > .vb-toolbar {
+.is-broken .vb-canvas,
+.is-broken .vb-toolbar {
   display: none;
 }
 
