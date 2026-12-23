@@ -56,6 +56,11 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 - Variabel `--canvas-color-1` sampai `-6` berisi warna utuh di 1.14.4 dan 1.15.1, bukan triplet RGB.
 - Canvas bawaan dan view kita bisa membuka board yang sama berdampingan: edit dari view kita langsung tampil di Canvas bawaan, dan menutupnya tidak merusak berkas. Node bertipe tak dikenal juga tetap ada, selama tidak ada edit di Canvas bawaan.
 
+### 6. Temuan tambahan di Fase 3
+
+- Drag dari file explorer membawa `text/plain` dan `text/uri-list` berisi satu alamat `obsidian://open?vault=…&file=…` per baris, juga untuk pilihan banyak berkas. Ekstensi `.md` tidak disertakan. `dragManager` internal tidak diperlukan.
+- Event `drop` dan `dragover` sampai ke view tanpa dicegat Obsidian. Diuji dengan `DataTransfer` asli dari file explorer, tetapi gerakan drag-nya disimulasikan.
+
 ## Konsekuensi desain
 
 1. Plugin hanya boleh membuat empat tipe node standar. Data tambahan ditaruh sebagai field, bukan tipe baru.

@@ -13,3 +13,15 @@ Pasang build terbaru ke vault uji dengan `npm run install-test`, lalu matikan da
 7. Klik biasa `Boards/Main` di file explorer. Board terbuka di Canvas bawaan dengan posisi yang sama.
 8. Buka kembali di Visual Board, jalankan command **Restore a snapshot**, pilih yang terbaru, lalu Cmd+Z.
 9. Ganti tema terang/gelap. Kartu, garis, dan tombol tetap terbaca.
+
+## Fase 3: isi kartu
+
+1. Buka `Boards/Main`, centang "First task". Centangnya tetap ada setelah tab dibuka ulang.
+2. Klik dua kali kartu "Main board", ubah teksnya, lalu klik di luar kartu. Klik dua kali di area kosong untuk membuat kartu baru.
+3. Klik tombol **Add checklist** di bawah, ketik beberapa baris dengan Enter, lalu Escape.
+4. Salin sebuah alamat web dari browser, klik board, lalu Cmd+V. Klik alamat di kartunya: browser terbuka.
+5. Seret `Assets/sample` dan sebuah catatan dari file explorer ke board.
+6. Klik **Add column**, beri judul, lalu Enter. Seret tiga kartu ke dalamnya, ubah urutannya, lalu keluarkan satu.
+7. Pilih satu kartu, tarik salah satu titik ungu di sisinya ke kartu lain. Klik dua kali garisnya untuk memberi label; klik lalu Backspace untuk menghapusnya.
+8. Klik **Add note**, beri nama, lalu Enter. Klik dua kali kartunya untuk membuka catatan.
+9. Klik biasa `Boards/Main` di file explorer. Semua kartu, Column, dan garis tampil di Canvas bawaan.
