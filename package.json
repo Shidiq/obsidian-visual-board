@@ -3,10 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "description": "Local-first infinite canvas for Obsidian, stored as JSON Canvas files",
-  "scripts": {},
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "eslint": "10.17.0",
     "obsidian": "1.14.4",
-    "typescript": "7.1.2"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
   }
 }

@@ -17,13 +17,14 @@ class SpikeView extends FileView {
     });
   }
 
-  async onUnloadFile(): Promise<void> {
+  onUnloadFile(): Promise<void> {
     this.contentEl.empty();
+    return Promise.resolve();
   }
 }
 
 export default class SpikePlugin extends Plugin {
-  async onload(): Promise<void> {
+  onload(): void {
     // registerExtensions is deliberately not called: that is what the spike verifies.
     this.registerView(VIEW_TYPE, (leaf: WorkspaceLeaf) => new SpikeView(leaf));
 
