@@ -35,7 +35,7 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
 - Simpan dengan debounce lewat `Vault.process`; flush saat view ditutup dan plugin di-unload.
 - Perubahan dari luar: tanpa edit lokal, muat ulang. Dengan edit lokal, simpan versi lokal sebagai `<nama>.conflict-<timestamp>.canvas`, muat versi disk, tampilkan Notice. Bandingkan hasil parse, bukan byte.
 - JSON rusak: tampilkan error read-only, jangan ganti dengan board kosong.
-- Snapshot sebelum tulisan pertama tiap sesi, maksimal 10 per board.
+- Snapshot sebelum tulisan pertama tiap board dibuka, maksimal 10 per board. Disimpan di folder plugin (`snapshots/<path board>/`), jadi lokal per perangkat selama folder konfigurasi tidak ikut disinkronkan.
 - Hapus kartu hanya menghapus node. Jangan ubah frontmatter catatan yang sudah ada.
 - Siklus nested board tidak boleh menyebabkan infinite loop.
 
@@ -44,14 +44,18 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
 - `src/core/`: logika murni, tidak boleh mengimpor `obsidian` (dijaga ESLint)
   - `canvas.ts`: parse, serialize, perbandingan isi
   - `model.ts`: operasi node dan edge, tidak memutasi input
-  - `session.ts`: undo/redo, status dirty, deteksi konflik. Semua tulisan ke disk lewat `beginSave` di dalam `Vault.process`
+  - `geometry.ts`: kamera, resize, kurva edge
+  - `session.ts`: undo/redo, status dirty, deteksi konflik, rename
+  - `sync.ts`: urutan simpan, muat ulang, salinan konflik, snapshot. Semua tulisan ke board lewat sini
 - `src/obsidian/`: adapter vault, view, settings, commands
 - `src/ui/`: render dan interaksi
 
 ## Perintah
 
-- `./spike/install.sh`: type-check, build, dan salin plugin spike ke vault uji
-- `npm run lint`, `npm run typecheck`, `npm test`
-- `npm run build`: belum ada, dibuat di Fase 2 bersama `src/main.ts`
+- `npm test`, `npm run lint`, `npm run typecheck`
+- `npm run build`: type-check dan bundle ke `dist/`
+- `npm run install-test`: build lalu salin ke vault uji. Muat ulang dengan `obsidian vault="VaultTest-VisualBoard" plugin:reload id=visual-board`
+
+Uji manual per fase: `docs/manual-tests.md`.
 
 `typescript` di-pin ke 6.0.x karena `typescript-eslint` belum mendukung 7. `obsidian` di-pin ke 1.14.4 karena npm tidak punya 1.15.x dan aplikasi yang terpasang 1.15.1.

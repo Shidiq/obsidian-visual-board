@@ -1,0 +1,15 @@
+# Uji manual
+
+Pasang build terbaru ke vault uji dengan `npm run install-test`, lalu matikan dan aktifkan lagi plugin **Visual Board** di Settings → Community plugins.
+
+## Fase 2: view dasar
+
+1. Klik kanan `Boards/Main` di file explorer, pilih **Open as Visual Board**. Enam kartu dan satu garis tampil.
+2. Scroll untuk menggeser, cubit trackpad atau Cmd+scroll untuk zoom. Titik di bawah kursor tidak bergeser.
+3. Seret kartu "Main board". Garisnya ikut, dan kartu tetap di posisi baru setelah tab ditutup lalu dibuka lagi.
+4. Seret di area kosong untuk memilih beberapa kartu, lalu geser semuanya sekaligus.
+5. Pilih satu kartu, ubah ukurannya dari sudut dan dari sisi.
+6. Tekan Backspace, lalu Cmd+Z. Kartu kembali. Berkas catatannya tidak pernah terhapus.
+7. Klik biasa `Boards/Main` di file explorer. Board terbuka di Canvas bawaan dengan posisi yang sama.
+8. Buka kembali di Visual Board, jalankan command **Restore a snapshot**, pilih yang terbaru, lalu Cmd+Z.
+9. Ganti tema terang/gelap. Kartu, garis, dan tombol tetap terbaca.

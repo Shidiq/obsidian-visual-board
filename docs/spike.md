@@ -1,7 +1,7 @@
 # Spike Fase 0
 
 Diuji 2026-12-23 di vault `VaultTest-VisualBoard`, macOS 27.3.1, Obsidian 1.15.1, type definitions `obsidian@1.14.4`.
-Plugin uji: `spike/`. Fixture: `spike/fixtures/unknown-fields.canvas`.
+Plugin uji: folder `spike/` di commit `a48dd29` (sudah dihapus). Fixture: `test/fixtures/unknown-fields.canvas`.
 
 Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yang berhenti jika nama vault bukan vault uji.
 
@@ -48,6 +48,14 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 - Edge tanpa `fromSide`/`toSide` dilengkapi dan berkasnya ditulis ulang saat ditutup. Edge buatan plugin harus selalu punya keduanya.
 - Board keluaran serializer kita (10 node, 3 edge, termasuk field `visualBoardColumn`) tampil utuh di Canvas bawaan dan tidak ditulis ulang saat ditutup.
 
+### 5. Temuan tambahan di Fase 2
+
+- Event `rename` datang dulu, baru sekitar 0,5 detik kemudian Obsidian menulis path baru ke `.canvas`. `BoardSession.renamePath` menutup jendela ini supaya tidak dianggap konflik.
+- `Vault.process` yang mengembalikan isi yang sama, atau melempar error, tidak menyentuh berkas maupun mtime.
+- Menutup jendela memicu event `quit` dan menunggu penyimpanan selesai. Command bawaan "Reload app without saving" tidak memicunya, sehingga edit kurang dari 1 detik terakhir hilang.
+- Variabel `--canvas-color-1` sampai `-6` berisi warna utuh di 1.14.4 dan 1.15.1, bukan triplet RGB.
+- Canvas bawaan dan view kita bisa membuka board yang sama berdampingan: edit dari view kita langsung tampil di Canvas bawaan, dan menutupnya tidak merusak berkas. Node bertipe tak dikenal juga tetap ada, selama tidak ada edit di Canvas bawaan.
+
 ## Konsekuensi desain
 
 1. Plugin hanya boleh membuat empat tipe node standar. Data tambahan ditaruh sebagai field, bukan tipe baru.
@@ -59,14 +67,9 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 
 ## Masih asumsi
 
-- Menu berkas: item terdaftar dan handler-nya bekerja lewat menu tiruan. Klik kanan di GUI belum diuji.
+- Menu berkas lewat klik kanan di GUI (langkah 1 di `docs/manual-tests.md`).
 - Perilaku mobile dan versi Obsidian lain.
 - Perilaku edit selain geser (hapus, resize, edit teks, undo) terhadap field tak dikenal.
-- Kedua view membuka board yang sama dan mengedit bersamaan.
+- Mengedit board yang sama di kedua view dalam waktu kurang dari 1 detik.
 - Rename folder, dan rename saat core plugin Canvas dimatikan.
 - Perilaku Remotely Save saat dua perangkat menyimpan board yang sama.
-
-## Uji manual
-
-1. Klik kanan `Boards/Main` di file explorer, pilih "Open as Visual Board". Harus muncul "6 nodes".
-2. Dengan tab itu aktif, klik biasa `Boards/Cycle A`. Harus terbuka di Canvas bawaan.
