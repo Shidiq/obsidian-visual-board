@@ -2,7 +2,7 @@
 
 Diukur 2026-12-23 di MacBook dengan Apple M5, macOS 27.3.1, Obsidian 1.15.1, layar 60 Hz, area board sekitar 440 × 720 px dengan panel Unsorted terbuka.
 
-Board uji: 300 node (145 teks Markdown, 89 catatan `.md`, 30 gambar, 31 link, 5 Column) dan 150 edge, sekitar 5.900 elemen DOM.
+Board uji: 300 node (147 teks Markdown, 88 catatan `.md`, 30 gambar, 30 link, 5 Column) dan 150 edge, sekitar 5.900 elemen DOM.
 
 | Skenario | fps | Frame p95 | Frame terlama |
 |---|---|---|---|
