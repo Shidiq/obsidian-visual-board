@@ -1,0 +1,33 @@
+{
+	"nodes":[
+		{"id":"n-group","type":"group","xGroupField":"keep-group","x":-40,"y":-60,"width":360,"height":420,"label":"Group"},
+		{"id":"n-file","type":"file","file":"Notes/Rename Me.md","subpath":"#Section","xFileField":"keep-file","x":0,"y":180,"width":260,"height":140},
+		{"id":"n-link","type":"link","url":"https://example.com/","xLinkField":true,"x":420,"y":180,"width":240,"height":120},
+		{"id":"n-last","type":"text","text":"Last node, on top","x":200,"y":60,"width":200,"height":80},
+		{
+			"id":"n-text",
+			"type":"text",
+			"text":"Drag this card",
+			"xNodeString":"keep-node",
+			"xNodeObject":{
+				"a":[
+					1,
+					2,
+					{
+						"b":null
+					}
+				]
+			},
+			"x":40,
+			"y":-20,
+			"width":260,
+			"height":120,
+			"color":"4"
+		}
+	],
+	"edges":[
+		{"id":"e-known","xEdgeField":"keep-edge","fromNode":"n-text","fromSide":"bottom","toNode":"n-file","toSide":"top","label":"known"},
+		{"id":"e-odd-end","fromNode":"n-link","fromSide":"left","toNode":"n-file","toSide":"right","toEnd":"x-diamond"}
+	],
+	"xTopLevel":{"schema":1,"note":"keep-top"}
+}

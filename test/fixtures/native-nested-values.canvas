@@ -1,0 +1,25 @@
+{
+	"nodes":[
+		{"id":"a","type":"group","x":0,"y":0,"width":100,"height":100,"label":"é \" \\ \n <b>","visualBoardColumn":true},
+		{
+			"id":"b",
+			"type":"text",
+			"text":"",
+			"x":0,
+			"y":0,
+			"width":100,
+			"height":100,
+			"arr":[],
+			"obj":{}
+		}
+	],
+	"edges":[],
+	"xs":{
+		"a":{"b":1}
+	},
+	"arr":[1,2],
+	"arr2":[
+		{"q":1}
+	],
+	"s":"t"
+}
