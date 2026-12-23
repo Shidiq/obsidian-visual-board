@@ -70,7 +70,10 @@ export class BoardRenderer {
         if (!sameContent(old, node)) this.refill(entry);
       }
       entry.el.style.zIndex = String(zIndex++);
-      entry.el.toggleClass("is-selected", selection.nodes.has(id));
+      const selected = selection.nodes.has(id);
+      entry.el.toggleClass("is-selected", selected);
+      // Only a lone card scrolls: hundreds of scroll areas would halve the frame rate.
+      entry.el.toggleClass("is-only-selected", selected && selection.nodes.size === 1);
     }
     this.renderEdges(board.edges, nodes, selection.edge);
   }

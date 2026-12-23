@@ -57,7 +57,7 @@ export class CardContent extends Component {
         el.createDiv({ cls: "vb-title", text: linkTitle(node) });
         const url = asText(node.url);
         if (isWebUrl(url)) {
-          el.createEl("a", { cls: "vb-detail external-link", text: url, href: url, attr: { target: "_blank", rel: "noopener" } });
+          el.createEl("a", { cls: "vb-detail external-link", text: url, href: url, attr: { target: "_blank", rel: "noopener", tabindex: -1 } });
         } else el.createDiv({ cls: "vb-detail", text: url });
         break;
       }
@@ -99,6 +99,9 @@ export class CardContent extends Component {
 
   private async renderMarkdown(el: HTMLElement, text: string, source: string, card: Component): Promise<void> {
     const body = el.createDiv("vb-content markdown-rendered");
+    // Tab moves between cards; stops inside hundreds of cards would make the toolbars unreachable.
+    body.tabIndex = -1;
     await MarkdownRenderer.render(this.app, text, body, source, card);
+    for (const el of body.querySelectorAll<HTMLElement>("a, button, input, summary, [tabindex]")) el.tabIndex = -1;
   }
 }

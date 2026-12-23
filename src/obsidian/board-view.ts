@@ -120,7 +120,7 @@ export class BoardView extends FileView {
       search: () => void this.search(),
       drop: (data, at) => this.drop(data, at),
     }, new CardContent(this.app, () => file.path)));
-    this.trailEl = this.mainEl.createEl("nav", { cls: "vb-trail", attr: { "aria-label": "Parent boards" } });
+    this.trailEl = this.mainEl.createEl("nav", "vb-trail");
     this.showTrail();
     this.panel = this.addChild(new UnsortedPanel(this.contentEl, this.app, {
       folder: () => this.settings.unsortedFolder,
@@ -376,6 +376,7 @@ export class BoardView extends FileView {
     else this.canvas.fit();
     this.cameraReady = true;
     this.applyFocus();
+    if (this.app.workspace.getActiveViewOfType(BoardView) === this) this.canvas.focus();
   }
 
   private applyFocus(): void {

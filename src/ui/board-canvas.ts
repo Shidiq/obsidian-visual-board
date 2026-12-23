@@ -3,9 +3,11 @@ import { isCanvasNode, type Board, type CanvasNode } from "../core/canvas";
 import { COLUMN, isColumn, layoutColumns } from "../core/columns";
 import { parseLink, toggleTask } from "../core/content";
 import {
-  boundsOf, contains, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween, resizeRect, toWorld, zoomAt,
+  boundsOf, contains, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween, resizeRect,
+  scrollIntoView, toWorld, zoomAt,
   type Camera, type Handle, type Point, type Rect, type Side, type Size,
 } from "../core/geometry";
+import { describeNode, nearestCard, nextCard, nudge } from "../core/keyboard";
 import {
   addEdge, addNodes, createId, duplicateNodes, newNode, removeEdges, removeNodes, updateEdges, updateNodes,
   withGroupMembers,
@@ -42,6 +44,14 @@ interface Gesture {
 const DRAG_THRESHOLD = 3;
 const OFFSET = 20;
 const ZOOM_STEP = 1.25;
+const NUDGE = 10;
+const BIG_NUDGE = 50;
+const ARROWS: Record<string, Point | undefined> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+};
 const SIDES: Side[] = ["top", "right", "bottom", "left"];
 const LABEL_HEIGHT = 32;
 const TEXT_SIZE: Size = { width: 260, height: 120 };
@@ -55,6 +65,7 @@ export class BoardCanvas extends Component {
   private readonly renderer: BoardRenderer;
   private readonly frame: HTMLElement;
   private readonly marquee: HTMLElement;
+  private readonly status: HTMLElement;
   private readonly undoButton: HTMLElement;
   private readonly redoButton: HTMLElement;
   private board: Board = { nodes: [], edges: [] };
@@ -72,7 +83,16 @@ export class BoardCanvas extends Component {
   constructor(parent: HTMLElement, private readonly host: BoardHost, private readonly content: CardContent) {
     super();
     this.addChild(content);
-    this.el = parent.createDiv({ cls: "vb-canvas", attr: { tabindex: 0, role: "application", "aria-roledescription": "canvas" } });
+    // Obsidian turns every aria-label into a hover tooltip, so the name comes from hidden text.
+    const helpId = `vb-help-${createId()}`;
+    parent.createDiv({
+      cls: "vb-visually-hidden",
+      text: "Board. Press Enter to select a card, Tab to go to the next one, arrow keys to move it, "
+        + "Enter to open or edit it, and Escape to clear the selection.",
+      attr: { id: helpId },
+    });
+    this.status = parent.createDiv({ cls: "vb-visually-hidden", attr: { role: "status" } });
+    this.el = parent.createDiv({ cls: "vb-canvas", attr: { tabindex: 0, role: "application", "aria-labelledby": helpId } });
     this.world = this.el.createDiv("vb-world");
     this.renderer = new BoardRenderer(this.world, content);
     this.frame = this.world.createDiv("vb-frame");
@@ -119,9 +139,8 @@ export class BoardCanvas extends Component {
       if (event.dataTransfer && this.host.drop(event.dataTransfer, this.worldPoint(event))) event.preventDefault();
     });
     this.registerDomEvent(el, "keydown", (event) => {
-      if (event.key !== " " || event.target !== el) return;
-      event.preventDefault();
-      this.holdSpace(true);
+      // Text fields and card content handle their own keys.
+      if (event.target === el && this.onKeydown(event)) event.preventDefault();
     });
     this.registerDomEvent(el, "keyup", (event) => { if (event.key === " ") this.holdSpace(false); });
     this.registerDomEvent(el, "blur", () => { this.holdSpace(false); });
@@ -155,6 +174,10 @@ export class BoardCanvas extends Component {
     // Keeps the dots readable: the spacing doubles each time zooming out halves it.
     const spacing = 20 * camera.zoom * 2 ** Math.max(0, Math.ceil(-Math.log2(camera.zoom)));
     this.el.style.backgroundSize = `${spacing}px ${spacing}px`;
+  }
+
+  focus(): void {
+    this.el.focus({ preventScroll: true });
   }
 
   get editing(): boolean {
@@ -286,6 +309,46 @@ export class BoardCanvas extends Component {
     this.el.toggleClass("is-pannable", held);
   }
 
+  /** Returns false for keys the canvas does not use, so that Tab can leave it. */
+  private onKeydown(event: KeyboardEvent): boolean {
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    const [current] = this.selection;
+    const arrow = ARROWS[event.key];
+    if (event.key === " ") this.holdSpace(true);
+    else if (arrow) {
+      const distance = event.shiftKey ? BIG_NUDGE : NUDGE;
+      if (this.selection.size > 0) {
+        this.commit(nudge(this.board, this.selection, arrow.x * distance, arrow.y * distance));
+        const node = this.node(current);
+        if (node && this.selection.size === 1) this.camera = scrollIntoView(this.view, node, this.viewport());
+      } else {
+        this.camera = { ...this.view, x: this.view.x - arrow.x * BIG_NUDGE, y: this.view.y - arrow.y * BIG_NUDGE };
+      }
+    } else if (event.key === "Tab" && current !== undefined) {
+      const next = nextCard(this.board, current, event.shiftKey);
+      if (next === null) {
+        this.select([]);
+        return false;
+      }
+      this.goToCard(next);
+    } else if (event.key === "Enter") {
+      const { width, height } = this.viewport();
+      if (current === undefined) {
+        const nearest = nearestCard(this.board, toWorld(this.view, { x: width / 2, y: height / 2 }));
+        if (nearest !== null) this.goToCard(nearest);
+      } else if (this.selection.size === 1) this.openNode(current);
+    } else return false;
+    return true;
+  }
+
+  private goToCard(id: string): void {
+    const node = this.node(id);
+    if (!node) return;
+    this.select([id]);
+    this.camera = scrollIntoView(this.view, node, this.viewport());
+    this.status.setText(describeNode(node));
+  }
+
   private screenPoint(event: MouseEvent): Point {
     const box = this.el.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -357,9 +420,14 @@ export class BoardCanvas extends Component {
     const node = this.node(nodeIdAt(target));
     if (edgeId) this.editEdge(edgeId);
     else if (!node) this.addText("", TEXT_SIZE, this.worldPoint(event));
-    else if (node.type === "file" && typeof node.file === "string") this.host.openFile(node.file);
     else if (node.type === "group" && !target.closest(".vb-group-label")) this.addText("", TEXT_SIZE, this.worldPoint(event));
-    else this.editNode(node.id);
+    else this.openNode(node.id);
+  }
+
+  private openNode(id: string): void {
+    const node = this.node(id);
+    if (node?.type === "file" && typeof node.file === "string") this.host.openFile(node.file);
+    else this.editNode(id);
   }
 
   private editNode(id: string): void {
@@ -594,6 +662,6 @@ const nodeIdAt = (target: Element): string | undefined => target.closest<HTMLEle
 
 /** Text fields and long selected cards scroll their own content. */
 function scrollsItself(target: Element): boolean {
-  const scroller = target.closest(".vb-editor, .vb-node.is-selected .vb-content");
+  const scroller = target.closest(".vb-editor, .vb-node.is-only-selected .vb-content");
   return scroller !== null && scroller.scrollHeight > scroller.clientHeight;
 }

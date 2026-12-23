@@ -1,4 +1,5 @@
 import { Component, setIcon, type App, type TFile } from "obsidian";
+import { createId } from "../core/model";
 import { isImage } from "./card-content";
 
 export interface UnsortedHost {
@@ -21,10 +22,11 @@ export class UnsortedPanel extends Component {
 
   constructor(parent: HTMLElement, private readonly app: App, private readonly host: UnsortedHost) {
     super();
-    this.el = parent.createEl("aside", { cls: "vb-unsorted", attr: { "aria-label": "Unsorted" } });
+    const titleId = `vb-unsorted-${createId()}`;
+    this.el = parent.createEl("aside", { cls: "vb-unsorted", attr: { "aria-labelledby": titleId } });
     const header = this.el.createDiv("vb-unsorted-header");
     this.toggle = header.createEl("button", { cls: "clickable-icon" });
-    this.title = header.createDiv("vb-title");
+    this.title = header.createDiv({ cls: "vb-title", attr: { id: titleId } });
     this.body = this.el.createDiv("vb-unsorted-list");
   }
 
