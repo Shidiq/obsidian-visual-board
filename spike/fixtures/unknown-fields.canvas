@@ -1,0 +1,16 @@
+{
+	"nodes":[
+		{"id":"n-group","type":"group","x":-40,"y":-60,"width":360,"height":420,"label":"Group","xGroupField":"keep-group"},
+		{"id":"n-text","type":"text","x":0,"y":0,"width":260,"height":120,"text":"Drag this card","color":"4","xNodeString":"keep-node","xNodeObject":{"a":[1,2,{"b":null}]}},
+		{"id":"n-widget","type":"x-widget","x":420,"y":0,"width":240,"height":120,"payload":{"kind":"unknown-type"}},
+		{"id":"n-file","type":"file","x":0,"y":180,"width":260,"height":140,"file":"Notes/Rename Me.md","subpath":"#Section","xFileField":"keep-file"},
+		{"id":"n-link","type":"link","x":420,"y":180,"width":240,"height":120,"url":"https://example.com/","xLinkField":true},
+		{"id":"n-last","type":"text","x":200,"y":60,"width":200,"height":80,"text":"Last node, on top"}
+	],
+	"edges":[
+		{"id":"e-known","fromNode":"n-text","fromSide":"bottom","toNode":"n-file","toSide":"top","label":"known","xEdgeField":"keep-edge"},
+		{"id":"e-to-widget","fromNode":"n-text","fromSide":"right","toNode":"n-widget","toSide":"left"},
+		{"id":"e-odd-end","fromNode":"n-link","fromSide":"left","toNode":"n-file","toSide":"right","toEnd":"x-diamond"}
+	],
+	"xTopLevel":{"schema":1,"note":"keep-top"}
+}
