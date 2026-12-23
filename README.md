@@ -8,6 +8,14 @@ Plugin Obsidian berupa *infinite canvas* yang *local-first*: kumpulkan bahan di 
 
 Butuh Obsidian desktop 1.14.4 atau lebih baru. Belum mendukung mobile.
 
+## Instalasi lewat BRAT
+
+1. Pasang dan aktifkan plugin **BRAT** dari Community plugins.
+2. Jalankan command **BRAT: Plugins: Add a beta plugin for testing**.
+3. Masukkan `Shidiq/obsidian-visual-board`, pilih versi terbaru, lalu aktifkan plugin.
+
+BRAT mengambil berkas dari GitHub Release. Untuk merilis versi baru, naikkan `version` di `manifest.json`, jalankan `npm run build`, lalu buat release dengan tag yang sama persis (tanpa awalan `v`) berisi `dist/main.js`, `dist/manifest.json`, dan `dist/styles.css`.
+
 ## Instalasi manual
 
 Butuh Node.js 24 dan npm. Dari folder repo:
