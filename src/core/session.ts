@@ -1,4 +1,5 @@
 import { jsonEqual, parseBoard, serializeBoard, type Board, type ParseResult } from "./canvas";
+import { renameFileNodes } from "./model";
 
 /**
  * What the file on disk means for the open board:
@@ -19,6 +20,8 @@ export class BoardSession {
   private base: Board;
   /** Content handed out for writing. It may reach disk before we hear about it. */
   private pending: Board | null = null;
+  /** Renames Obsidian has announced but may not have written to the canvas file yet. */
+  private readonly renames = new Map<string, string>();
 
   constructor(board: Board) {
     this.present = this.base = board;
@@ -69,10 +72,26 @@ export class BoardSession {
     this.future = [];
   }
 
+  /** Call when Obsidian renamed any file. It updates the canvas file itself, a moment later. */
+  renamePath(from: string, to: string): void {
+    for (const [old, current] of this.renames) if (current === from) this.renames.set(old, to);
+    this.renames.set(from, to);
+    this.renames.delete(to);
+    const update = (board: Board) => renameFileNodes(board, new Map([[from, to]]));
+    this.present = update(this.present);
+    this.base = update(this.base);
+    this.pending = this.pending && update(this.pending);
+    this.past = this.past.map(update);
+    this.future = this.future.map(update);
+  }
+
   /** Call whenever the file changed. Never touches the local board; the caller acts on the result. */
   reconcile(diskText: string): Reconciliation {
     const disk = parseBoard(diskText);
     if (disk.ok) {
+      const files = new Set(disk.board.nodes.map((node) => node.file));
+      disk.board = renameFileNodes(disk.board, this.renames);
+      for (const old of this.renames.keys()) if (!files.has(old)) this.renames.delete(old);
       const known = [this.base, this.pending, this.present].some((board) => jsonEqual(disk.board, board));
       if (known) {
         this.base = disk.board;

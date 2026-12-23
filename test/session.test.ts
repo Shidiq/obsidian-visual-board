@@ -153,6 +153,53 @@ describe("external changes", () => {
   });
 });
 
+describe("renamed files", () => {
+  const fileNode = (file: string) => ({ ...textNode("f"), type: "file", file });
+  const board = (file: string) => ({ nodes: [fileNode(file), textNode("a")], edges: [] });
+  const dirtySession = () => {
+    const s = new BoardSession(board("old.md"));
+    move(s, "a", 5);
+    return s;
+  };
+
+  // Obsidian fires "rename" first and rewrites the canvas file about half a second later.
+  it("is not a conflict before or after Obsidian updates the file on disk", () => {
+    const s = dirtySession();
+    s.renamePath("old.md", "new.md");
+    expect(s.dirty).toBe(true);
+    expect(s.reconcile(serializeBoard(board("old.md")))).toEqual({ kind: "unchanged" });
+    expect(s.reconcile(serializeBoard(board("new.md")))).toEqual({ kind: "unchanged" });
+    const save = s.beginSave(serializeBoard(board("new.md")));
+    expect(save.kind === "write" && mustParse(save.text).nodes[0]?.file).toBe("new.md");
+  });
+
+  it("applies to undo steps", () => {
+    const s = dirtySession();
+    s.renamePath("old.md", "new.md");
+    s.undo();
+    expect(s.board).toEqual(board("new.md"));
+    expect(s.dirty).toBe(false);
+  });
+
+  it("follows a chain of renames, and a rename back", () => {
+    const s = dirtySession();
+    s.renamePath("old.md", "b.md");
+    s.renamePath("b.md", "c.md");
+    expect(s.reconcile(serializeBoard(board("old.md")))).toEqual({ kind: "unchanged" });
+    s.renamePath("c.md", "old.md");
+    expect(s.reconcile(serializeBoard(board("old.md")))).toEqual({ kind: "unchanged" });
+    expect(s.board.nodes[0]?.file).toBe("old.md");
+  });
+
+  it("forgets the old path once the disk no longer uses it", () => {
+    const s = new BoardSession(board("old.md"));
+    s.renamePath("old.md", "new.md");
+    s.reconcile(serializeBoard(board("new.md")));
+    const r = s.reconcile(serializeBoard(board("old.md")));
+    expect(r).toEqual({ kind: "reload", disk: { ok: true, board: board("old.md") } });
+  });
+});
+
 it("names conflict copies next to the board, without characters sync targets reject", () => {
   const at = new Date("2026-12-23T06:53:00.123Z");
   expect(conflictPath("Boards/My.board.canvas", at)).toBe(
