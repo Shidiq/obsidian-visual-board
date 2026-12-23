@@ -1,4 +1,5 @@
 import { isCanvasNode, type Board, type CanvasNode, type JsonObject } from "./canvas";
+import { contains, type Side } from "./geometry";
 
 /** Every function returns a new board and leaves its input untouched, which undo relies on. */
 
@@ -27,6 +28,26 @@ export function updateNodes(
     nodes: board.nodes.map((node) =>
       targets.has(node.id) && isCanvasNode(node) ? merge(node, patch(node)) : node,
     ),
+  };
+}
+
+/** Like native Canvas: a group carries every node that lies fully inside it. */
+export function withGroupMembers(board: Board, ids: Iterable<string>): Set<string> {
+  const selected = new Set(ids);
+  const nodes = board.nodes.filter(isCanvasNode);
+  const groups = nodes.filter((node) => node.type === "group" && selected.has(node.id));
+  const members = nodes.filter((node) => groups.some((group) => contains(group, node)));
+  return new Set([...selected, ...members.map((node) => node.id)]);
+}
+
+export function renameFileNodes(board: Board, renames: ReadonlyMap<unknown, string>): Board {
+  if (!board.nodes.some((node) => renames.has(node.file))) return board;
+  return {
+    ...board,
+    nodes: board.nodes.map((node) => {
+      const file = renames.get(node.file);
+      return file === undefined ? node : { ...node, file };
+    }),
   };
 }
 
@@ -68,8 +89,6 @@ export function duplicateNodes(
     ids: [...newIds.values()],
   };
 }
-
-export type Side = "top" | "right" | "bottom" | "left";
 
 /** Sides are optional in JSON Canvas, but native Canvas fills them in and rewrites the file. */
 export interface NewEdge extends JsonObject {
