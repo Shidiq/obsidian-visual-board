@@ -1,30 +1,50 @@
 import { Component, setIcon } from "obsidian";
 import { isCanvasNode, type Board, type CanvasNode } from "../core/canvas";
+import { COLUMN, isColumn, layoutColumns } from "../core/columns";
+import { parseLink, toggleTask } from "../core/content";
 import {
-  boundsOf, contains, fitCamera, HANDLES, intersects, rectBetween, resizeRect, toWorld, zoomAt,
-  type Camera, type Handle, type Point,
+  boundsOf, contains, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween, resizeRect, toWorld, zoomAt,
+  type Camera, type Handle, type Point, type Rect, type Side, type Size,
 } from "../core/geometry";
-import { duplicateNodes, removeNodes, updateNodes, withGroupMembers } from "../core/model";
+import {
+  addEdge, addNodes, createId, duplicateNodes, newNode, removeEdges, removeNodes, updateEdges, updateNodes,
+  withGroupMembers,
+} from "../core/model";
 import { BoardRenderer, place } from "./board-renderer";
+import type { CardContent } from "./card-content";
+import { InlineEditor, type EditorOptions } from "./inline-editor";
 
 export interface BoardHost {
   edit(board: Board): void;
   undo(): void;
   redo(): void;
+  openFile(path: string): void;
+  openLink(link: string, sourcePath: string): void;
+  createNote(): void;
+  /** Returns false when the dragged data holds nothing for this board. */
+  drop(data: DataTransfer, at: Point): boolean;
 }
 
 /** One pointer gesture, from press to release. */
 interface Gesture {
+  start: PointerEvent;
+  moved: boolean;
+  /** Only called once the pointer has clearly moved. */
   move(event: PointerEvent): void;
   /** Not called when the gesture is cancelled. */
-  end?(): void;
+  end?(moved: boolean): void;
 }
 
 const DRAG_THRESHOLD = 3;
-const DUPLICATE_OFFSET = 20;
+const OFFSET = 20;
 const ZOOM_STEP = 1.25;
+const SIDES: Side[] = ["top", "right", "bottom", "left"];
+const LABEL_HEIGHT = 32;
+const TEXT_SIZE: Size = { width: 260, height: 120 };
+const CHECKLIST_SIZE: Size = { width: 260, height: 160 };
+const LINK_SIZE: Size = { width: 260, height: 90 };
 
-/** The interactive surface: camera, selection, and pointer gestures. */
+/** The interactive surface: camera, selection, editing, and pointer gestures. */
 export class BoardCanvas extends Component {
   readonly el: HTMLElement;
   private readonly world: HTMLElement;
@@ -37,58 +57,84 @@ export class BoardCanvas extends Component {
   /** Shown instead of the board while a gesture is in progress. */
   private preview: Board | null = null;
   private selection: ReadonlySet<string> = new Set();
+  private selectedEdge: string | null = null;
   private gesture: Gesture | null = null;
+  private editor: InlineEditor | null = null;
   private spaceHeld = false;
   private view: Camera = { x: 0, y: 0, zoom: 1 };
+  /** Last pointer position over the canvas, where pasted cards go. */
+  private pointer: Point | null = null;
 
-  constructor(parent: HTMLElement, private readonly host: BoardHost) {
+  constructor(parent: HTMLElement, private readonly host: BoardHost, private readonly content: CardContent) {
     super();
-    this.el = parent.createDiv({ cls: "vb-canvas", attr: { tabindex: 0, "aria-label": "Visual Board canvas", "data-tooltip-delay": 100000 } });
+    this.addChild(content);
+    this.el = parent.createDiv({ cls: "vb-canvas", attr: { tabindex: 0, role: "application", "aria-roledescription": "canvas" } });
     this.world = this.el.createDiv("vb-world");
-    this.renderer = new BoardRenderer(this.world);
+    this.renderer = new BoardRenderer(this.world, content);
     this.frame = this.world.createDiv("vb-frame");
     for (const handle of HANDLES) this.frame.createDiv({ cls: "vb-handle", attr: { "data-handle": handle } });
+    for (const side of SIDES) this.frame.createDiv({ cls: "vb-connector", attr: { "data-side": side } });
     this.marquee = this.world.createDiv("vb-marquee");
     this.marquee.hide();
 
-    const controls = parent.createDiv("vb-controls");
-    const button = (icon: string, label: string, action: () => void) => {
-      const el = controls.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
-      setIcon(el, icon);
-      this.registerDomEvent(el, "click", action);
-      return el;
-    };
-    button("zoom-in", "Zoom in", () => { this.zoomBy(ZOOM_STEP); });
-    button("zoom-out", "Zoom out", () => { this.zoomBy(1 / ZOOM_STEP); });
-    button("maximize", "Zoom to fit", () => { this.fit(); });
-    this.undoButton = button("undo-2", "Undo", () => { this.host.undo(); });
-    this.redoButton = button("redo-2", "Redo", () => { this.host.redo(); });
+    const view = this.toolbar(parent, "vb-controls");
+    view("zoom-in", "Zoom in", () => { this.zoomBy(ZOOM_STEP); });
+    view("zoom-out", "Zoom out", () => { this.zoomBy(1 / ZOOM_STEP); });
+    view("maximize", "Zoom to fit", () => { this.fit(); });
+    this.undoButton = view("undo-2", "Undo", () => { this.host.undo(); });
+    this.redoButton = view("redo-2", "Redo", () => { this.host.redo(); });
+
+    const create = this.toolbar(parent, "vb-create");
+    create("sticky-note", "Add text card", () => { this.addText("", TEXT_SIZE); });
+    create("list-checks", "Add checklist", () => { this.addText("- [ ] ", CHECKLIST_SIZE); });
+    create("file-plus", "Add note", () => { this.host.createNote(); });
+    create("rows-3", "Add column", () => { this.addColumn(); });
   }
 
   override onload(): void {
-    this.registerDomEvent(this.el, "wheel", (event) => { this.onWheel(event); }, { passive: false });
-    this.registerDomEvent(this.el, "pointerdown", (event) => { this.onPointerDown(event); });
-    this.registerDomEvent(this.el, "pointermove", (event) => { this.gesture?.move(event); });
-    this.registerDomEvent(this.el, "pointerup", () => { this.finishGesture(); });
-    this.registerDomEvent(this.el, "pointercancel", () => { this.cancelGesture(); });
-    this.registerDomEvent(this.el, "keydown", (event) => {
-      if (event.key !== " ") return;
+    const { el } = this;
+    this.registerDomEvent(el, "wheel", (event) => { this.onWheel(event); }, { passive: false });
+    this.registerDomEvent(el, "pointerdown", (event) => { this.onPointerDown(event); });
+    this.registerDomEvent(el, "pointermove", (event) => { this.onPointerMove(event); });
+    this.registerDomEvent(el, "pointerup", () => { this.finishGesture(); });
+    this.registerDomEvent(el, "pointercancel", () => { this.cancelGesture(); });
+    this.registerDomEvent(el, "pointerleave", () => { this.pointer = null; });
+    this.registerDomEvent(el, "click", (event) => { this.onClick(event); });
+    this.registerDomEvent(el, "dblclick", (event) => { this.onDoubleClick(event); });
+    this.registerDomEvent(el, "paste", (event) => { this.onPaste(event); });
+    // Links and images would otherwise start a browser drag and cancel ours.
+    this.registerDomEvent(el, "dragstart", (event) => { event.preventDefault(); });
+    this.registerDomEvent(el, "dragover", (event) => {
+      if (!event.dataTransfer?.types.includes("text/uri-list")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    });
+    this.registerDomEvent(el, "drop", (event) => {
+      if (event.dataTransfer && this.host.drop(event.dataTransfer, this.worldPoint(event))) event.preventDefault();
+    });
+    this.registerDomEvent(el, "keydown", (event) => {
+      if (event.key !== " " || event.target !== el) return;
       event.preventDefault();
       this.holdSpace(true);
     });
-    this.registerDomEvent(this.el, "keyup", (event) => { if (event.key === " ") this.holdSpace(false); });
-    this.registerDomEvent(this.el, "blur", () => { this.holdSpace(false); });
+    this.registerDomEvent(el, "keyup", (event) => { if (event.key === " ") this.holdSpace(false); });
+    this.registerDomEvent(el, "blur", () => { this.holdSpace(false); });
   }
 
   /** Shows a committed board. A gesture in progress was based on the old one, so it is dropped. */
   show(board: Board, history: { canUndo: boolean; canRedo: boolean }): void {
     this.board = board;
-    this.gesture = null;
-    this.preview = null;
-    this.marquee.hide();
+    this.dropGesture();
     this.undoButton.toggleAttribute("disabled", !history.canUndo);
     this.redoButton.toggleAttribute("disabled", !history.canRedo);
-    this.select(this.nodes().filter((node) => this.selection.has(node.id)).map((node) => node.id));
+    const ids = new Set(this.nodes().map((node) => node.id));
+    this.selection = new Set([...this.selection].filter((id) => ids.has(id)));
+    if (!board.edges.some((edge) => edge.id === this.selectedEdge)) this.selectedEdge = null;
+    this.render();
+  }
+
+  refreshFile(path: string): void {
+    this.renderer.refreshFile(path);
   }
 
   get camera(): Camera {
@@ -105,6 +151,10 @@ export class BoardCanvas extends Component {
     this.el.style.backgroundSize = `${spacing}px ${spacing}px`;
   }
 
+  get editing(): boolean {
+    return this.editor !== null;
+  }
+
   fit(): void {
     const bounds = boundsOf(this.nodes());
     this.camera = bounds ? fitCamera(bounds, this.viewport()) : { x: 0, y: 0, zoom: 1 };
@@ -116,43 +166,95 @@ export class BoardCanvas extends Component {
 
   /** Returns false when there was nothing to cancel. */
   cancel(): boolean {
-    if (this.gesture) {
-      this.cancelGesture();
-      return true;
-    }
-    if (this.selection.size === 0) return false;
-    this.select([]);
+    if (this.editor) this.finishEditing();
+    else if (this.gesture) this.cancelGesture();
+    else if (this.selection.size > 0 || this.selectedEdge !== null) this.select([]);
+    else return false;
     return true;
   }
 
   deleteSelection(): void {
-    if (this.selection.size > 0) this.host.edit(removeNodes(this.board, this.selection));
+    if (this.selectedEdge !== null) this.commit(removeEdges(this.board, [this.selectedEdge]));
+    else if (this.selection.size > 0) this.commit(removeNodes(this.board, this.selection));
   }
 
   duplicateSelection(): void {
     if (this.selection.size === 0) return;
     const ids = withGroupMembers(this.board, this.selection);
-    const copy = duplicateNodes(this.board, ids, DUPLICATE_OFFSET, DUPLICATE_OFFSET);
-    this.host.edit(copy.board);
+    const originals = this.nodes().filter((node) => ids.has(node.id));
+    // A copy on top of a column would take the original's cards, so it goes beside it.
+    const beside = originals.some(isColumn);
+    const dx = beside ? (boundsOf(originals)?.width ?? 0) + OFFSET : OFFSET;
+    const copy = duplicateNodes(this.board, ids, dx, beside ? 0 : OFFSET);
+    this.commit(copy.board);
     this.select(copy.ids);
+  }
+
+  /** Adds cards centred on a point, or in the middle of the view. */
+  add(cards: { type: string; size: Size; fields: Record<string, unknown> }[], at?: Point): CanvasNode[] {
+    const { width, height } = this.viewport();
+    let { x, y } = at ?? toWorld(this.view, { x: width / 2, y: height / 2 });
+    const added: CanvasNode[] = [];
+    for (const { type, size, fields } of cards) {
+      let node = newNode(type, { x: x - size.width / 2, y: y - size.height / 2 }, size, fields);
+      while ([...this.nodes(), ...added].some((other) => other.x === node.x && other.y === node.y)) {
+        node = { ...node, x: node.x + OFFSET, y: node.y + OFFSET };
+      }
+      added.push(node);
+      x += OFFSET;
+      y += OFFSET;
+    }
+    this.commit(addNodes(this.board, added));
+    this.select(added.map((node) => node.id));
+    return added;
+  }
+
+  /** Commits the open text field, if any. */
+  finishEditing(): void {
+    const { editor } = this;
+    if (!editor) return;
+    this.editor = null;
+    const hadFocus = editor.el === editor.el.ownerDocument.activeElement;
+    editor.commit();
+    this.removeChild(editor);
+    if (hadFocus) this.el.focus({ preventScroll: true });
+  }
+
+  private toolbar(parent: HTMLElement, cls: string) {
+    const bar = parent.createDiv({ cls: `vb-toolbar ${cls}`, attr: { role: "toolbar" } });
+    return (icon: string, label: string, action: () => void): HTMLElement => {
+      const button = bar.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
+      setIcon(button, icon);
+      this.registerDomEvent(button, "click", action);
+      return button;
+    };
+  }
+
+  private commit(board: Board): void {
+    this.host.edit(layoutColumns(board));
   }
 
   private nodes(): CanvasNode[] {
     return this.board.nodes.filter(isCanvasNode);
   }
 
-  private viewport() {
+  private node(id: string | undefined): CanvasNode | undefined {
+    return this.nodes().find((node) => node.id === id);
+  }
+
+  private viewport(): Size {
     return { width: this.el.clientWidth, height: this.el.clientHeight };
   }
 
-  private select(ids: Iterable<string>): void {
+  private select(ids: Iterable<string>, edge: string | null = null): void {
     this.selection = new Set(ids);
+    this.selectedEdge = edge;
     this.render();
   }
 
   private render(): void {
     const board = this.preview ?? this.board;
-    this.renderer.render(board, this.selection);
+    this.renderer.render(board, { nodes: this.selection, edge: this.selectedEdge });
     const [only] = this.selection;
     const node = this.selection.size === 1 && board.nodes.filter(isCanvasNode).find(({ id }) => id === only);
     this.frame.toggle(Boolean(node));
@@ -174,9 +276,15 @@ export class BoardCanvas extends Component {
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
+  private worldPoint(event: MouseEvent): Point {
+    return toWorld(this.view, this.screenPoint(event));
+  }
+
   private onWheel(event: WheelEvent): void {
+    const zooming = event.ctrlKey || event.metaKey;
+    if (!zooming && scrollsItself(event.target as Element)) return;
     event.preventDefault();
-    if (event.ctrlKey || event.metaKey) {
+    if (zooming) {
       // Pinch gestures arrive as ctrl+wheel with small deltas; mouse wheels send large ones.
       const delta = Math.max(-30, Math.min(30, event.deltaY));
       this.camera = zoomAt(this.view, this.screenPoint(event), Math.exp(-delta / 100));
@@ -185,35 +293,180 @@ export class BoardCanvas extends Component {
     }
   }
 
-  private onPointerDown(event: PointerEvent): void {
-    if (this.gesture) return;
+  // Creating and editing
+
+  private addText(text: string, size: Size, at?: Point): void {
+    const [node] = this.add([{ type: "text", size, fields: { text } }], at);
+    if (node) this.editNode(node.id);
+  }
+
+  private addColumn(): void {
+    const size = { width: COLUMN.width, height: COLUMN.minHeight };
+    const [node] = this.add([{ type: "group", size, fields: { label: "Column", visualBoardColumn: true } }]);
+    if (node) this.editNode(node.id);
+  }
+
+  private onPaste(event: ClipboardEvent): void {
+    if (event.target instanceof HTMLTextAreaElement) return;
+    const link = parseLink(event.clipboardData?.getData("text/plain") ?? "");
+    if (!link) return;
+    event.preventDefault();
+    const fields = { url: link.url, ...(link.title && { visualBoardTitle: link.title }) };
+    this.add([{ type: "link", size: LINK_SIZE, fields }], this.pointer ?? undefined);
+  }
+
+  private onClick(event: MouseEvent): void {
     const target = event.target as Element;
+    const node = this.node(nodeIdAt(target));
+    const link = target.closest<HTMLElement>("a.internal-link");
+    if (link) {
+      event.preventDefault();
+      const source = node?.type === "file" && typeof node.file === "string" ? node.file : this.content.boardPath();
+      this.host.openLink(link.dataset.href ?? link.getAttribute("href") ?? "", source);
+      return;
+    }
+    if (!target.matches("input.task-list-item-checkbox")) return;
+    // The board is redrawn from the new text. Checkboxes inside notes and embeds are read-only.
+    event.preventDefault();
+    if (node?.type !== "text" || typeof node.text !== "string" || target.closest(".internal-embed")) return;
+    const boxes = [...(target.closest(".vb-content")?.querySelectorAll("input.task-list-item-checkbox") ?? [])];
+    const index = boxes.filter((box) => !box.closest(".internal-embed")).indexOf(target);
+    const text = toggleTask(node.text, index);
+    this.commit(updateNodes(this.board, [node.id], () => ({ text })));
+  }
+
+  private onDoubleClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement;
+    if (target.closest("a, input, textarea, .vb-handle, .vb-connector")) return;
+    const edgeId = target.closest<HTMLElement>("[data-edge-id]")?.getAttribute("data-edge-id");
+    const node = this.node(nodeIdAt(target));
+    if (edgeId) this.editEdge(edgeId);
+    else if (!node) this.addText("", TEXT_SIZE, this.worldPoint(event));
+    else if (node.type === "file" && typeof node.file === "string") this.host.openFile(node.file);
+    else if (node.type === "group" && !target.closest(".vb-group-label")) this.addText("", TEXT_SIZE, this.worldPoint(event));
+    else this.editNode(node.id);
+  }
+
+  private editNode(id: string): void {
+    const node = this.node(id);
+    if (!node) return;
+    if (node.type === "text") this.editText(node);
+    else if (node.type === "group") {
+      const rect = { x: node.x, y: node.y - LABEL_HEIGHT, width: node.width, height: LABEL_HEIGHT };
+      this.editField(node, "label", "Title", rect);
+    } else if (node.type === "link") {
+      this.editField(node, "visualBoardTitle", "Link title", { ...node, height: LABEL_HEIGHT + 8 });
+    }
+  }
+
+  private editField(node: CanvasNode, field: string, label: string, rect: Rect): void {
+    this.openEditor({
+      rect, label, multiline: false,
+      value: typeof node[field] === "string" ? node[field] : "",
+      commit: (value) => {
+        this.commit(updateNodes(this.board, [node.id], () => ({ [field]: value.trim() || undefined })));
+      },
+    });
+  }
+
+  private editEdge(id: string): void {
+    const edge = this.board.edges.find((candidate) => candidate.id === id);
+    const middle = this.renderer.edgeMiddle(id);
+    if (!edge || !middle) return;
+    this.openEditor({
+      rect: { x: middle.x - 80, y: middle.y - LABEL_HEIGHT / 2, width: 160, height: LABEL_HEIGHT },
+      label: "Edge label", multiline: false,
+      value: typeof edge.label === "string" ? edge.label : "",
+      commit: (value) => { this.commit(updateEdges(this.board, [id], { label: value.trim() || undefined })); },
+    });
+    this.select([], id);
+  }
+
+  private editText(node: CanvasNode): void {
+    let { id } = node;
+    let known = typeof node.text === "string" ? node.text : "";
+    this.openEditor({
+      rect: node, label: "Card text", multiline: true, value: known,
+      commit: (text) => {
+        if (text === known) return;
+        const current = this.node(id);
+        if (current?.text === known) this.commit(updateNodes(this.board, [id], () => ({ text })));
+        else {
+          // The card was changed or deleted from outside while typing: keep both versions.
+          const at = { x: node.x + OFFSET, y: node.y + OFFSET };
+          const copy = newNode("text", at, node, { text });
+          ({ id } = copy);
+          this.commit(addNodes(this.board, [copy]));
+        }
+        known = text;
+      },
+    });
+  }
+
+  private openEditor(options: Omit<EditorOptions, "done">): void {
+    this.finishEditing();
+    this.editor = this.addChild(new InlineEditor(this.world, { ...options, done: () => { this.finishEditing(); } }));
+  }
+
+  // Pointer gestures
+
+  private onPointerDown(event: PointerEvent): void {
+    const target = event.target as Element;
+    if (this.gesture || target.closest(".vb-editor")) return;
     const handle = target.closest<HTMLElement>(".vb-handle")?.dataset.handle as Handle | undefined;
-    const nodeId = target.closest<HTMLElement>(".vb-node")?.dataset.id;
+    const side = target.closest<HTMLElement>(".vb-connector")?.dataset.side as Side | undefined;
+    const edgeId = target.closest("[data-edge-id]")?.getAttribute("data-edge-id");
+    const nodeId = nodeIdAt(target);
+    this.finishEditing();
+    event.preventDefault();
+    this.el.focus({ preventScroll: true });
     if (event.button === 1 || (event.button === 0 && this.spaceHeld)) this.gesture = this.pan(event);
     else if (event.button !== 0) return;
     else if (handle) this.gesture = this.resize(event, handle);
+    else if (side) this.gesture = this.connect(event, side);
+    else if (edgeId) this.select([], edgeId);
     else if (nodeId === undefined) this.gesture = this.selectArea(event);
     else if (event.shiftKey) this.toggle(nodeId);
     else this.gesture = this.drag(event, nodeId);
-    event.preventDefault();
-    this.el.focus({ preventScroll: true });
-    if (this.gesture) this.el.setPointerCapture(event.pointerId);
+  }
+
+  private onPointerMove(event: PointerEvent): void {
+    this.pointer = this.worldPoint(event);
+    const { gesture } = this;
+    if (!gesture) return;
+    if (event.buttons === 0) {
+      // The button was released outside the canvas before the pointer was captured.
+      this.cancelGesture();
+      return;
+    }
+    if (!gesture.moved) {
+      const { clientX, clientY } = gesture.start;
+      if (Math.hypot(event.clientX - clientX, event.clientY - clientY) < DRAG_THRESHOLD) return;
+      gesture.moved = true;
+      // Capturing earlier would redirect plain clicks away from links and checkboxes.
+      this.el.setPointerCapture(event.pointerId);
+    }
+    gesture.move(event);
   }
 
   private finishGesture(): void {
-    const gesture = this.gesture;
-    const preview = this.preview;
+    const { gesture, preview } = this;
+    if (!gesture) return;
     this.cancelGesture();
-    gesture?.end?.();
-    if (preview) this.host.edit(preview);
+    gesture.end?.(gesture.moved);
+    if (preview) this.commit(preview);
   }
 
   private cancelGesture(): void {
+    this.dropGesture();
+    this.render();
+  }
+
+  private dropGesture(): void {
     this.gesture = null;
     this.preview = null;
     this.marquee.hide();
-    this.render();
+    this.renderer.showDraft(null);
   }
 
   private toggle(id: string): void {
@@ -225,6 +478,8 @@ export class BoardCanvas extends Component {
   private pan(start: PointerEvent): Gesture {
     const from = this.view;
     return {
+      start,
+      moved: false,
       move: (event) => {
         this.camera = {
           ...from,
@@ -235,45 +490,80 @@ export class BoardCanvas extends Component {
     };
   }
 
-  /** Reports the distance dragged in board units, once the pointer has clearly moved. */
-  private dragBy(start: PointerEvent, update: (dx: number, dy: number) => Board): Gesture["move"] {
-    let moved = false;
-    return (event) => {
-      const dx = event.clientX - start.clientX;
-      const dy = event.clientY - start.clientY;
-      moved ||= Math.hypot(dx, dy) >= DRAG_THRESHOLD;
-      if (!moved) return;
-      this.preview = update(Math.round(dx / this.view.zoom), Math.round(dy / this.view.zoom));
-      this.render();
+  /** Shows the board that results from dragging a distance in board units; releasing commits it. */
+  private change(start: PointerEvent, update: (dx: number, dy: number) => Board): Gesture {
+    return {
+      start,
+      moved: false,
+      move: (event) => {
+        const dx = Math.round((event.clientX - start.clientX) / this.view.zoom);
+        const dy = Math.round((event.clientY - start.clientY) / this.view.zoom);
+        this.preview = update(dx, dy);
+        this.render();
+      },
     };
   }
 
   private drag(start: PointerEvent, id: string): Gesture {
     if (!this.selection.has(id)) this.select([id]);
     const ids = withGroupMembers(this.board, this.selection);
-    let moved = false;
-    const move = this.dragBy(start, (dx, dy) => {
-      moved = true;
-      return updateNodes(this.board, ids, (node) => ({ x: node.x + dx, y: node.y + dy }));
+    const columnMoves = this.nodes().some((node) => ids.has(node.id) && isColumn(node));
+    const gesture = this.change(start, (dx, dy) => {
+      const moved = updateNodes(this.board, ids, (node) => ({ x: node.x + dx, y: node.y + dy }));
+      // Cards keep following the pointer; columns make room for them.
+      return columnMoves ? layoutColumns(moved) : layoutColumns(moved, ids);
     });
-    return { move, end: () => { if (!moved) this.select([id]); } };
+    gesture.end = (moved) => { if (!moved) this.select([id]); };
+    return gesture;
   }
 
   private resize(start: PointerEvent, handle: Handle): Gesture {
+    return this.change(start, (dx, dy) =>
+      layoutColumns(updateNodes(this.board, this.selection, (node) => ({ ...resizeRect(node, handle, dx, dy) }))),
+    );
+  }
+
+  private connect(start: PointerEvent, fromSide: Side): Gesture {
+    const [fromId] = this.selection;
+    const from = this.node(fromId);
+    let target: { node: CanvasNode; side: Side } | null = null;
     return {
-      move: this.dragBy(start, (dx, dy) =>
-        updateNodes(this.board, this.selection, (node) => ({ ...resizeRect(node, handle, dx, dy) })),
-      ),
+      start,
+      moved: false,
+      move: (event) => {
+        if (!from) return;
+        const point = this.worldPoint(event);
+        const node = this.nodeAt(point);
+        target = node && node.id !== from.id ? { node, side: nearestSide(node, point) } : null;
+        const to = target?.node ?? { ...point, width: 0, height: 0 };
+        this.renderer.showDraft(edgeCurve(from, fromSide, to, target?.side).path);
+      },
+      end: () => {
+        if (!from || !target) return;
+        const id = createId();
+        this.commit(addEdge(this.board, {
+          id, fromNode: from.id, fromSide, toNode: target.node.id, toSide: target.side,
+        }));
+        this.select([], id);
+      },
     };
   }
 
+  /** The topmost card at a point; groups lie below all other cards. */
+  private nodeAt({ x, y }: Point): CanvasNode | undefined {
+    const hits = this.nodes().filter((node) => contains(node, { x, y, width: 0, height: 0 }));
+    return hits.findLast((node) => node.type !== "group") ?? hits.at(-1);
+  }
+
   private selectArea(start: PointerEvent): Gesture {
-    const from = toWorld(this.view, this.screenPoint(start));
+    const from = this.worldPoint(start);
     const kept = start.shiftKey ? [...this.selection] : [];
     this.select(kept);
     return {
+      start,
+      moved: false,
       move: (event) => {
-        const area = rectBetween(from, toWorld(this.view, this.screenPoint(event)));
+        const area = rectBetween(from, this.worldPoint(event));
         place(this.marquee, area);
         this.marquee.show();
         const hits = this.nodes().filter((node) =>
@@ -283,4 +573,12 @@ export class BoardCanvas extends Component {
       },
     };
   }
+}
+
+const nodeIdAt = (target: Element): string | undefined => target.closest<HTMLElement>(".vb-node")?.dataset.id;
+
+/** Text fields and long selected cards scroll their own content. */
+function scrollsItself(target: Element): boolean {
+  const scroller = target.closest(".vb-editor, .vb-node.is-selected .vb-content");
+  return scroller !== null && scroller.scrollHeight > scroller.clientHeight;
 }
