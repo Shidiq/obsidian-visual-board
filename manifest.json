@@ -1,7 +1,7 @@
 {
   "id": "visual-board",
   "name": "Visual Board",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minAppVersion": "1.14.4",
   "description": "Arrange notes, images, and links on a local-first infinite canvas stored as plain canvas files.",
   "author": "Shidiq",
