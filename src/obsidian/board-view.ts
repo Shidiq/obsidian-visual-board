@@ -1,5 +1,5 @@
 import {
-  debounce, FileView, getFrontMatterInfo, Notice, Scope, setIcon, TFile, TFolder, Vault,
+  debounce, FileView, getFrontMatterInfo, Notice, Platform, Scope, setIcon, TFile, TFolder, Vault,
   type TAbstractFile, type ViewStateResult, type WorkspaceLeaf,
 } from "obsidian";
 import { isObject, parseBoard, type Board, type ParseResult } from "../core/canvas";
@@ -27,6 +27,8 @@ const IMAGE_WIDTH = 320;
 const cameraKey = (path: string) => `visual-board:camera:${path}`;
 
 export class BoardView extends FileView {
+  /** Mobile only shows boards; editing happens in native Canvas. */
+  readonly readOnly = Platform.isMobile;
   private canvas: BoardCanvas | null = null;
   private sync: BoardSync | null = null;
   private panel: UnsortedPanel | null = null;
@@ -106,23 +108,29 @@ export class BoardView extends FileView {
     const { workspace } = this.app;
     this.mainEl = this.contentEl.createDiv("vb-main");
     this.canvas = this.addChild(new BoardCanvas(this.mainEl, {
+      readOnly: this.readOnly,
       edit: (board, undoMoves) => { this.edit(board, undoMoves); },
       undo: () => { this.undo(); },
       redo: () => { this.redo(); },
       openFile: (path) => {
         if (isBoardPath(path) && this.app.vault.getFileByPath(path)) {
           void this.goTo(path, enterBoard(this.trail, file.path, path));
-        } else void workspace.openLinkText(path, "", "tab");
+          return;
+        }
+        // Obsidian creates missing notes, which one tap on a read-only board must not do.
+        if (this.readOnly && !this.app.vault.getFileByPath(path)) return;
+        void workspace.openLinkText(path, "", "tab");
       },
       openLink: (link, source) => void workspace.openLinkText(link, source, "tab"),
       createNote: () => { this.createFile("New note", this.app.fileManager.getNewFileParent(file.path), "md"); },
       createBoard: () => { this.createFile("New board", file.parent, "canvas"); },
       search: () => void this.search(),
+      editInCanvas: () => void this.leaf.openFile(file),
       drop: (data, at) => this.drop(data, at),
     }, new CardContent(this.app, () => file.path)));
     this.trailEl = this.mainEl.createEl("nav", "vb-trail");
     this.showTrail();
-    this.panel = this.addChild(new UnsortedPanel(this.contentEl, this.app, {
+    if (!this.readOnly) this.panel = this.addChild(new UnsortedPanel(this.contentEl, this.app, {
       folder: () => this.settings.unsortedFolder,
       files: () => this.unsortedFiles(),
       add: (item) => void this.addFiles([item]),
@@ -198,6 +206,7 @@ export class BoardView extends FileView {
   }
 
   async restore(snapshotPath: string): Promise<void> {
+    if (this.readOnly) return;
     await this.sync?.restore(await this.snapshots.read(snapshotPath));
   }
 
@@ -376,7 +385,8 @@ export class BoardView extends FileView {
     else this.canvas.fit();
     this.cameraReady = true;
     this.applyFocus();
-    if (this.app.workspace.getActiveViewOfType(BoardView) === this) this.canvas.focus();
+    // On mobile this would only draw a focus ring around the whole board.
+    if (!this.readOnly && this.app.workspace.getActiveViewOfType(BoardView) === this) this.canvas.focus();
   }
 
   private applyFocus(): void {
@@ -403,7 +413,7 @@ export class BoardView extends FileView {
   /** The action returns files to move. Until they have arrived, their paths are not reliable. */
   private change(action: (session: NonNullable<BoardSync["session"]>) => FileMove[]): void {
     const session = this.sync?.session;
-    if (!session || this.movingFiles) return;
+    if (!session || this.movingFiles || this.readOnly) return;
     const moves = action(session);
     this.refresh();
     this.saveSoon();

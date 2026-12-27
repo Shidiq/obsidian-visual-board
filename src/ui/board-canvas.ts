@@ -3,7 +3,7 @@ import { isCanvasNode, type Board, type CanvasNode } from "../core/canvas";
 import { COLUMN, isColumn, layoutColumns } from "../core/columns";
 import { parseLink, toggleTask } from "../core/content";
 import {
-  boundsOf, contains, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween, resizeRect,
+  boundsOf, contains, dragCamera, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween, resizeRect,
   scrollIntoView, toWorld, zoomAt,
   type Camera, type Handle, type Point, type Rect, type Side, type Size,
 } from "../core/geometry";
@@ -18,6 +18,8 @@ import type { CardContent } from "./card-content";
 import { InlineEditor, type EditorOptions } from "./inline-editor";
 
 export interface BoardHost {
+  /** The board can be explored but not changed. */
+  readonly readOnly: boolean;
   /** Moves are the file moves that undoing this edit must reverse. */
   edit(board: Board, undoMoves?: FileMove[]): void;
   undo(): void;
@@ -27,6 +29,7 @@ export interface BoardHost {
   createNote(): void;
   createBoard(): void;
   search(): void;
+  editInCanvas(): void;
   /** Returns false when the dragged data holds nothing for this board. */
   drop(data: DataTransfer, at: Point): boolean;
 }
@@ -42,6 +45,8 @@ interface Gesture {
 }
 
 const DRAG_THRESHOLD = 3;
+/** Fingers wobble more than a mouse does. */
+const TAP_THRESHOLD = 10;
 const OFFSET = 20;
 const ZOOM_STEP = 1.25;
 const NUDGE = 10;
@@ -66,8 +71,8 @@ export class BoardCanvas extends Component {
   private readonly frame: HTMLElement;
   private readonly marquee: HTMLElement;
   private readonly status: HTMLElement;
-  private readonly undoButton: HTMLElement;
-  private readonly redoButton: HTMLElement;
+  private readonly undoButton?: HTMLElement;
+  private readonly redoButton?: HTMLElement;
   private board: Board = { nodes: [], edges: [] };
   /** Shown instead of the board while a gesture is in progress. */
   private preview: Board | null = null;
@@ -79,6 +84,10 @@ export class BoardCanvas extends Component {
   private view: Camera = { x: 0, y: 0, zoom: 1 };
   /** Last pointer position over the canvas, where pasted cards go. */
   private pointer: Point | null = null;
+  /** Read-only boards: where each finger on the board was last seen. */
+  private readonly fingers = new Map<number, Point>();
+  /** Read-only boards: the fingers moved the board, so lifting them is not a tap. */
+  private panned = false;
 
   constructor(parent: HTMLElement, private readonly host: BoardHost, private readonly content: CardContent) {
     super();
@@ -87,12 +96,17 @@ export class BoardCanvas extends Component {
     const helpId = `vb-help-${createId()}`;
     parent.createDiv({
       cls: "vb-visually-hidden",
-      text: "Board. Press Enter to select a card, Tab to go to the next one, arrow keys to move it, "
-        + "Enter to open or edit it, and Escape to clear the selection.",
+      text: host.readOnly
+        ? "Read-only board. Press Enter to select a card, Tab to go to the next one, Enter to open it, "
+          + "arrow keys to move the view, and Escape to clear the selection."
+        : "Board. Press Enter to select a card, Tab to go to the next one, arrow keys to move it, "
+          + "Enter to open or edit it, and Escape to clear the selection.",
       attr: { id: helpId },
     });
     this.status = parent.createDiv({ cls: "vb-visually-hidden", attr: { role: "status" } });
     this.el = parent.createDiv({ cls: "vb-canvas", attr: { tabindex: 0, role: "application", "aria-labelledby": helpId } });
+    // Native Canvas uses the same attribute to keep pans from opening the mobile sidebars.
+    if (host.readOnly) this.el.dataset.ignoreSwipe = "true";
     this.world = this.el.createDiv("vb-world");
     this.renderer = new BoardRenderer(this.world, content);
     this.frame = this.world.createDiv("vb-frame");
@@ -106,6 +120,10 @@ export class BoardCanvas extends Component {
     view("zoom-out", "Zoom out", () => { this.zoomBy(1 / ZOOM_STEP); });
     view("maximize", "Zoom to fit", () => { this.fit(); });
     view("search", "Search", () => { this.host.search(); });
+    if (host.readOnly) {
+      view("pencil", "Edit in Canvas", () => { this.host.editInCanvas(); });
+      return;
+    }
     this.undoButton = view("undo-2", "Undo", () => { this.host.undo(); });
     this.redoButton = view("redo-2", "Redo", () => { this.host.redo(); });
 
@@ -120,16 +138,27 @@ export class BoardCanvas extends Component {
   override onload(): void {
     const { el } = this;
     this.registerDomEvent(el, "wheel", (event) => { this.onWheel(event); }, { passive: false });
+    this.registerDomEvent(el, "click", (event) => { this.onClick(event); });
+    // Links and images would otherwise start a browser drag and cancel ours.
+    this.registerDomEvent(el, "dragstart", (event) => { event.preventDefault(); });
+    this.registerDomEvent(el, "keydown", (event) => {
+      // Text fields and card content handle their own keys.
+      if (event.target === el && this.onKeydown(event)) event.preventDefault();
+    });
+    if (this.host.readOnly) {
+      this.registerDomEvent(el, "pointerdown", (event) => { this.onFingerDown(event); });
+      this.registerDomEvent(el, "pointermove", (event) => { this.onFingerMove(event); });
+      this.registerDomEvent(el, "pointerup", (event) => { this.fingers.delete(event.pointerId); });
+      this.registerDomEvent(el, "pointercancel", (event) => { this.fingers.delete(event.pointerId); });
+      return;
+    }
     this.registerDomEvent(el, "pointerdown", (event) => { this.onPointerDown(event); });
     this.registerDomEvent(el, "pointermove", (event) => { this.onPointerMove(event); });
     this.registerDomEvent(el, "pointerup", () => { this.finishGesture(); });
     this.registerDomEvent(el, "pointercancel", () => { this.cancelGesture(); });
     this.registerDomEvent(el, "pointerleave", () => { this.pointer = null; });
-    this.registerDomEvent(el, "click", (event) => { this.onClick(event); });
     this.registerDomEvent(el, "dblclick", (event) => { this.onDoubleClick(event); });
     this.registerDomEvent(el, "paste", (event) => { this.onPaste(event); });
-    // Links and images would otherwise start a browser drag and cancel ours.
-    this.registerDomEvent(el, "dragstart", (event) => { event.preventDefault(); });
     this.registerDomEvent(el, "dragover", (event) => {
       if (!event.dataTransfer?.types.includes("text/uri-list")) return;
       event.preventDefault();
@@ -137,10 +166,6 @@ export class BoardCanvas extends Component {
     });
     this.registerDomEvent(el, "drop", (event) => {
       if (event.dataTransfer && this.host.drop(event.dataTransfer, this.worldPoint(event))) event.preventDefault();
-    });
-    this.registerDomEvent(el, "keydown", (event) => {
-      // Text fields and card content handle their own keys.
-      if (event.target === el && this.onKeydown(event)) event.preventDefault();
     });
     this.registerDomEvent(el, "keyup", (event) => { if (event.key === " ") this.holdSpace(false); });
     this.registerDomEvent(el, "blur", () => { this.holdSpace(false); });
@@ -150,8 +175,8 @@ export class BoardCanvas extends Component {
   show(board: Board, history: { canUndo: boolean; canRedo: boolean }): void {
     this.board = board;
     this.dropGesture();
-    this.undoButton.toggleAttribute("disabled", !history.canUndo);
-    this.redoButton.toggleAttribute("disabled", !history.canRedo);
+    this.undoButton?.toggleAttribute("disabled", !history.canUndo);
+    this.redoButton?.toggleAttribute("disabled", !history.canRedo);
     const ids = new Set(this.nodes().map((node) => node.id));
     this.selection = new Set([...this.selection].filter((id) => ids.has(id)));
     if (!board.edges.some((edge) => edge.id === this.selectedEdge)) this.selectedEdge = null;
@@ -294,7 +319,7 @@ export class BoardCanvas extends Component {
     const board = this.preview ?? this.board;
     this.renderer.render(board, { nodes: this.selection, edge: this.selectedEdge });
     const [only] = this.selection;
-    const node = this.selection.size === 1 && board.nodes.filter(isCanvasNode).find(({ id }) => id === only);
+    const node = !this.host.readOnly && this.selection.size === 1 && board.nodes.filter(isCanvasNode).find(({ id }) => id === only);
     this.frame.toggle(Boolean(node));
     if (node) place(this.frame, node);
   }
@@ -314,10 +339,10 @@ export class BoardCanvas extends Component {
     if (event.metaKey || event.ctrlKey || event.altKey) return false;
     const [current] = this.selection;
     const arrow = ARROWS[event.key];
-    if (event.key === " ") this.holdSpace(true);
+    if (event.key === " " && !this.host.readOnly) this.holdSpace(true);
     else if (arrow) {
       const distance = event.shiftKey ? BIG_NUDGE : NUDGE;
-      if (this.selection.size > 0) {
+      if (this.selection.size > 0 && !this.host.readOnly) {
         this.commit(nudge(this.board, this.selection, arrow.x * distance, arrow.y * distance));
         const node = this.node(current);
         if (node && this.selection.size === 1) this.camera = scrollIntoView(this.view, node, this.viewport());
@@ -394,6 +419,10 @@ export class BoardCanvas extends Component {
   }
 
   private onClick(event: MouseEvent): void {
+    if (this.panned) {
+      event.preventDefault();
+      return;
+    }
     const target = event.target as Element;
     const node = this.node(nodeIdAt(target));
     const link = target.closest<HTMLElement>("a.internal-link");
@@ -403,14 +432,24 @@ export class BoardCanvas extends Component {
       this.host.openLink(link.dataset.href ?? link.getAttribute("href") ?? "", source);
       return;
     }
-    if (!target.matches("input.task-list-item-checkbox")) return;
+    if (!target.matches("input.task-list-item-checkbox")) {
+      if (this.host.readOnly && !target.closest("a")) this.onTap(node);
+      return;
+    }
     // The board is redrawn from the new text. Checkboxes inside notes and embeds are read-only.
     event.preventDefault();
+    if (this.host.readOnly) return;
     if (node?.type !== "text" || typeof node.text !== "string" || target.closest(".internal-embed")) return;
     const boxes = [...(target.closest(".vb-content")?.querySelectorAll("input.task-list-item-checkbox") ?? [])];
     const index = boxes.filter((box) => !box.closest(".internal-embed")).indexOf(target);
     const text = toggleTask(node.text, index);
     this.commit(updateNodes(this.board, [node.id], () => ({ text })));
+  }
+
+  /** Opens files. Text cards are selected instead, which lets long ones scroll. */
+  private onTap(node: CanvasNode | undefined): void {
+    if (node?.type === "file") this.openNode(node.id);
+    else this.select(node && node.type !== "group" ? [node.id] : []);
   }
 
   private onDoubleClick(event: MouseEvent): void {
@@ -432,7 +471,7 @@ export class BoardCanvas extends Component {
 
   private editNode(id: string): void {
     const node = this.node(id);
-    if (!node) return;
+    if (!node || this.host.readOnly) return;
     if (node.type === "text") this.editText(node);
     else if (node.type === "group") {
       const rect = { x: node.x, y: node.y - LABEL_HEIGHT, width: node.width, height: LABEL_HEIGHT };
@@ -489,6 +528,33 @@ export class BoardCanvas extends Component {
   private openEditor(options: Omit<EditorOptions, "done">): void {
     this.finishEditing();
     this.editor = this.addChild(new InlineEditor(this.world, { ...options, done: () => { this.finishEditing(); } }));
+  }
+
+  // Read-only navigation: one finger pans, two also zoom
+
+  private onFingerDown(event: PointerEvent): void {
+    // A primary pointer is the first one down, so any finger still listed was never seen lifting.
+    if (event.isPrimary) {
+      this.fingers.clear();
+      this.panned = false;
+    }
+    if (this.fingers.size === 2 || scrollsItself(event.target as Element)) return;
+    this.fingers.set(event.pointerId, this.screenPoint(event));
+    if (this.fingers.size === 2) this.panned = true;
+  }
+
+  private onFingerMove(event: PointerEvent): void {
+    const last = this.fingers.get(event.pointerId);
+    if (!last) return;
+    const point = this.screenPoint(event);
+    if (!this.panned) {
+      if (Math.hypot(point.x - last.x, point.y - last.y) < TAP_THRESHOLD) return;
+      this.panned = true;
+      this.el.setPointerCapture(event.pointerId);
+    }
+    const from = [...this.fingers.values()] as [Point, Point?];
+    this.fingers.set(event.pointerId, point);
+    this.camera = dragCamera(this.view, from, [...this.fingers.values()] as [Point, Point?]);
   }
 
   // Pointer gestures

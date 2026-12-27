@@ -39,6 +39,18 @@ export function zoomAt(camera: Camera, point: Point, factor: number): Camera {
   };
 }
 
+/** Follows one or two fingers. Both lists hold the same fingers, before and after the move. */
+export function dragCamera(camera: Camera, from: [Point, Point?], to: [Point, Point?]): Camera {
+  const [a, b = a] = from;
+  const [c, d = c] = to;
+  const before = Math.hypot(b.x - a.x, b.y - a.y);
+  const after = Math.hypot(d.x - c.x, d.y - c.y);
+  const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  // Fingers in one spot have no distance to compare, so they only pan.
+  const zoomed = zoomAt(camera, middle, before > 0 && after > 0 ? after / before : 1);
+  return { ...zoomed, x: zoomed.x + (c.x + d.x) / 2 - middle.x, y: zoomed.y + (c.y + d.y) / 2 - middle.y };
+}
+
 export function fitCamera(bounds: Rect, viewport: Size): Camera {
   const zoom = clamp(
     Math.min(

@@ -248,6 +248,11 @@
   overscroll-behavior: contain;
 }
 
+/* The board handles all other touches itself. */
+.is-mobile .vb-node.is-only-selected > .vb-content {
+  touch-action: pan-y;
+}
+
 .vb-content > :first-child {
   margin-top: 0;
 }
@@ -421,6 +426,11 @@
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
+}
+
+.is-mobile .vb-toolbar button {
+  width: 44px;
+  height: 44px;
 }
 
 .vb-toolbar button:disabled {

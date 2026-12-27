@@ -5,5 +5,5 @@
   "minAppVersion": "1.14.4",
   "description": "Arrange notes, images, and links on a local-first infinite canvas stored as plain canvas files.",
   "author": "Shidiq",
-  "isDesktopOnly": true
+  "isDesktopOnly": false
 }

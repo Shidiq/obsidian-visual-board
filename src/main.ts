@@ -36,7 +36,7 @@ export default class VisualBoardPlugin extends Plugin {
         if (list.length === 0) new Notice("This board has no snapshots yet.");
         else new SnapshotModal(this.app, list, (snapshot) => void view.restore(snapshot.path)).open();
       });
-    });
+    }, true);
 
     this.registerEvent(workspace.on("file-menu", (menu, file) => {
       if (!isBoard(file)) return;
@@ -59,13 +59,13 @@ export default class VisualBoardPlugin extends Plugin {
     return this.app.workspace.getLeavesOfType(VIEW_TYPE).map(({ view }) => view).filter((view) => view instanceof BoardView);
   }
 
-  private addViewCommand(id: string, name: string, run: (view: BoardView, file: TFile) => void): void {
+  private addViewCommand(id: string, name: string, run: (view: BoardView, file: TFile) => void, edits = false): void {
     this.addCommand({
       id,
       name,
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(BoardView);
-        if (!view?.file) return false;
+        if (!view?.file || (edits && view.readOnly)) return false;
         if (!checking) run(view, view.file);
         return true;
       },
