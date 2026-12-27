@@ -47,3 +47,16 @@ Pasang build terbaru ke vault uji dengan `npm run install-test`, lalu matikan da
 5. Tekan Escape, lalu Tab. Fokus pindah ke tombol di kanan atas.
 6. Pilih satu catatan panjang, lalu scroll di atasnya. Yang bergerak isi kartunya, bukan board.
 7. Ikuti bagian "Instalasi manual" di README untuk vault uji lain.
+
+## Mode baca di mobile
+
+Lakukan di ponsel atau tablet asli dengan vault uji. Emulasi desktop tidak menguji performa dan gesture sistem.
+
+1. Buka `Boards/Main` lewat menu berkas → **Open as Visual Board**. Tombol tambah kartu, undo, dan panel Unsorted tidak ada.
+2. Geser dengan satu jari, mulai dari area kosong, dari atas kartu, dan dari tepi layar. Board bergeser, kartu tidak pindah, sidebar tidak terbuka.
+3. Cubit dengan dua jari. Titik di antara jari tidak bergeser.
+4. Ketuk checkbox "First task". Centangnya tidak berubah.
+5. Ketuk kartu "Cycle A", lalu `Main` di jejak untuk kembali. Ketuk kartu "Idea": catatannya terbuka.
+6. Buat kartu teks panjang di desktop. Di ponsel, ketuk kartunya, lalu geser isinya.
+7. Ketuk tombol pensil, geser satu kartu di Canvas bawaan, lalu tekan tombol kembali. Posisi barunya tampil.
+8. Buka board terbesar Anda di salinan vault. Geser dan zoom tetap lancar.

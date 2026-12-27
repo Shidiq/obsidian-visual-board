@@ -6,7 +6,7 @@ Plugin Obsidian berupa *infinite canvas* yang *local-first*: kumpulkan bahan di 
 - Catatan tetap berkas `.md`. Kartu hanya merujuk ke sana.
 - Klik biasa pada `.canvas` tetap membuka Canvas bawaan. Plugin tidak mengambil alih ekstensinya.
 
-Butuh Obsidian desktop 1.14.4 atau lebih baru. Belum mendukung mobile.
+Butuh Obsidian 1.14.4 atau lebih baru. Di ponsel dan tablet, board hanya bisa dilihat; mengeditnya lewat Canvas bawaan.
 
 ## Instalasi lewat BRAT
 
@@ -68,6 +68,20 @@ Buka board lewat klik kanan berkas `.canvas` → **Open as Visual Board**, atau 
 
 Di Windows dan Linux, Cmd berarti Ctrl.
 
+### Ponsel dan tablet
+
+Buka board lewat menu berkas → **Open as Visual Board**. Mode ini hanya-baca: plugin tidak menulis apa pun ke vault.
+
+| Tindakan | Cara |
+|---|---|
+| Geser tampilan | Satu jari |
+| Zoom | Cubit dengan dua jari |
+| Buka catatan atau nested board | Ketuk kartunya |
+| Scroll kartu teks yang panjang | Ketuk kartunya, lalu geser isinya |
+| Edit | Tombol pensil (**Edit in Canvas**) membuka board yang sama di Canvas bawaan |
+
+Setelah mengedit, tekan tombol kembali Obsidian untuk melihat hasilnya di Visual Board. Panel Unsorted dan **Restore a snapshot** hanya ada di desktop.
+
 ### Unsorted
 
 Panel kanan menampilkan isi satu folder vault (default `Unsorted`, bisa diganti di Settings). Arahkan Obsidian Web Clipper ke folder yang sama. Berkas yang dimasukkan ke board dipindah ke folder board, dan nama yang sudah dipakai diberi nomor. Undo mengembalikan kartu dan berkasnya sekaligus.
@@ -88,6 +102,7 @@ Panel kanan menampilkan isi satu folder vault (default `Unsorted`, bisa diganti 
 - **Gambar atau embed dari internet** di dalam teks Markdown tetap dimuat oleh Obsidian sendiri, sama seperti di catatan biasa.
 - **Riwayat undo** kosong setelah board ditutup atau dimuat ulang karena perubahan dari luar.
 - **Tipe node nonstandar** bisa dihapus oleh Canvas bawaan saat board diedit di sana.
+- **Column tidak merapikan diri di Canvas bawaan.** Kartu yang ditambah atau digeser di sana, termasuk dari ponsel, baru tertata saat board diedit lagi di Visual Board desktop.
 - **Checkbox di kartu catatan** hanya bisa dilihat; yang bisa dicentang hanya checkbox di kartu teks.
 - **Lewat keyboard**, garis penghubung belum bisa dibuat dan link di dalam kartu belum bisa dibuka.
 

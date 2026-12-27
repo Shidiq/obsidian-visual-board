@@ -67,6 +67,14 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 - `leaf.setViewState` dengan `state.trail` ikut masuk riwayat navigasi, sehingga tombol back Obsidian bekerja antar-board.
 - Input lewat CDP macet selama jendela Obsidian tertutup jendela lain (`visibilityState: hidden`). Pastikan jendela vault uji terlihat sebelum uji otomatis.
 
+### 8. Temuan untuk mode baca di mobile
+
+Diuji 2026-12-27 di Obsidian 1.16.2, dengan emulasi mobile (390 × 844) dan event sentuh lewat CDP.
+
+- `visualBoardColumn` dan `visualBoardTitle` bertahan di Canvas bawaan setelah edit teks, ganti label dan warna, resize, hapus kartu, dan tambah kartu. Edit dipicu lewat objek canvas internal, bukan lewat GUI.
+- `leaf.openFile` dari view kita membuka board yang sama di Canvas bawaan, dan riwayat back mengembalikannya ke view kita.
+- Obsidian mengabaikan geser untuk membuka sidebar jika elemennya punya `data-ignore-swipe`. Canvas bawaan memakainya juga.
+
 ## Konsekuensi desain
 
 1. Plugin hanya boleh membuat empat tipe node standar. Data tambahan ditaruh sebagai field, bukan tipe baru.
@@ -79,8 +87,8 @@ Cara uji: geser kartu dilakukan manual di GUI. Sisanya lewat `obsidian eval` yan
 ## Masih asumsi
 
 - Menu berkas lewat klik kanan di GUI (langkah 1 di `docs/manual-tests.md`).
-- Perilaku mobile dan versi Obsidian lain.
-- Perilaku edit selain geser (hapus, resize, edit teks, undo) terhadap field tak dikenal.
+- Perilaku dan performa di perangkat mobile asli, serta versi Obsidian lain.
+- Perilaku undo di Canvas bawaan terhadap field tak dikenal.
 - Mengedit board yang sama di kedua view dalam waktu kurang dari 1 detik.
 - Rename folder, dan rename saat core plugin Canvas dimatikan.
 - Perilaku Remotely Save saat dua perangkat menyimpan board yang sama.

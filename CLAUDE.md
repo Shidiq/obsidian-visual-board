@@ -21,7 +21,7 @@ Komunikasi dalam Bahasa Indonesia; kode, komentar, dan commit dalam bahasa Inggr
 6. Tanpa sidecar (mengganti keputusan 6 di prompt, disetujui 2026-12-23). Data tanpa padanan JSON Canvas disimpan sebagai field berawalan `visualBoard` langsung di node, bernilai primitif supaya node tetap satu baris. Column ditandai `visualBoardColumn: true` di node `group`. Board harus tetap terbuka normal jika field itu hilang.
 7. Posisi kamera di local storage Obsidian, bukan di vault.
 8. TypeScript strict, esbuild, Vitest, npm. Tanpa framework UI dan runtime dependency.
-9. `isDesktopOnly: true`, tetapi tanpa API Node/Electron di kode plugin.
+9. `isDesktopOnly: false`, tetapi mobile hanya-baca (mengganti keputusan 9 di prompt, disetujui 2026-12-27). Di ponsel dan tablet plugin tidak pernah menulis ke vault; edit dilakukan di Canvas bawaan. Tanpa API Node/Electron di kode plugin.
 10. Tanpa jaringan dan telemetry.
 11. Column = node `group` biasa; anggota berkoordinat absolut, urutan dari `y`.
 12. Unsorted = satu folder vault; isi folder adalah source of truth.
@@ -52,7 +52,7 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
   - `sync.ts`: urutan simpan, muat ulang, salinan konflik, snapshot. Semua tulisan ke board lewat sini
 - `src/obsidian/`: adapter vault, view, settings, commands
 - `src/ui/`: render dan interaksi
-  - `board-canvas.ts`: kamera, seleksi, gesture. Semua edit lewat `commit()`, yang juga menata Column
+  - `board-canvas.ts`: kamera, seleksi, gesture. Semua edit lewat `commit()`, yang juga menata Column. Mode baca (`host.readOnly`) punya gesture sendiri; `BoardView.change()` menolak semua edit di mode ini
   - `board-renderer.ts`: DOM node dan edge; `card-content.ts`: isi kartu; `inline-editor.ts`: edit teks; `unsorted-panel.ts`: panel Unsorted
 
 ## Jebakan yang sudah pernah terjadi
@@ -60,6 +60,7 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
 - Obsidian menampilkan setiap `aria-label` sebagai tooltip. Untuk area besar, pakai `aria-labelledby` ke teks tersembunyi.
 - Setiap lapisan board butuh stacking context sendiri. Tanpa itu, Column menutupi kartunya.
 - Area scroll di banyak kartu sekaligus memotong frame rate hingga setengahnya.
+- Di mobile, geser board bisa ikut membuka sidebar Obsidian. Canvas bawaan dan mode baca mencegahnya dengan `data-ignore-swipe`.
 - Nama berkas di macOS tidak membedakan huruf besar-kecil. Cek nama yang sudah dipakai lewat `vault.adapter.exists`.
 
 ## Perintah
@@ -67,6 +68,7 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
 - `npm test`, `npm run lint`, `npm run typecheck`
 - `npm run build`: type-check dan bundle ke `dist/`
 - `npm run install-test`: build lalu salin ke vault uji. Muat ulang dengan `obsidian vault="VaultTest-VisualBoard" plugin:reload id=visual-board`
+- Emulasi mobile: `obsidian vault="VaultTest-VisualBoard" dev:mobile on` (atau `off`)
 
 Uji manual per fase: `docs/manual-tests.md`. Hasil ukur performa: `docs/performance.md`.
 
