@@ -17,6 +17,28 @@ describe("toggleTask", () => {
     expect(toggleTask(fenced, 0)).toBe(fenced.replace("- [ ] real", "- [x] real"));
   });
 
+  // Each of these shows exactly one checkbox in Obsidian 1.16.2.
+  it.each([
+    ["inline code between triple backticks", "```npm test```\n- [ ] real"],
+    ["a fence with a language inside a fence", "```\n```js\n- [ ] code\n```\n- [ ] real"],
+    ["a fence inside a quote", "> ```\n> - [ ] code\n> ```\n\n- [ ] real"],
+    ["indented code", "para\n\n    - [ ] code\n\n- [ ] real"],
+    ["indented code after a list", "- a\n\npara\n\n\t- [ ] code\n\n- [ ] real"],
+    ["indented code after a heading that ends a list", "- a\n# H\n    - [ ] code\n\n- [ ] real"],
+    ["an Obsidian comment", "%%\n- [ ] hidden\n%%\n\n- [ ] real"],
+    ["an HTML comment", "<!--\n- [ ] hidden\n-->\n\n- [ ] real"],
+    ["a comment on one line", "%% note %%\n<!-- note -->\n- [ ] real"],
+    ["a comment that never closes", "50%% off\n- [ ] real"],
+    ["a task in a list item", "- - [ ] real"],
+  ])("finds the checkbox next to %s", (_name, text) => {
+    expect(toggleTask(text, 0)).toBe(text.replace("[ ] real", "[x] real"));
+  });
+
+  it("counts deeply nested tasks", () => {
+    const text = "- [ ] a\n    - [ ] b\n\n        - [ ] c";
+    expect(toggleTask(text, 2)).toBe(text.replace("[ ] c", "[x] c"));
+  });
+
   it("keeps Windows line endings", () => {
     expect(toggleTask("- [ ] a\r\n- [ ] b\r\n", 1)).toBe("- [ ] a\r\n- [x] b\r\n");
   });
@@ -26,6 +48,10 @@ describe("continueTask", () => {
   it("starts the next task when Enter is pressed on a task line", () => {
     expect(continueTask("- [x] a", 7)).toEqual({ text: "- [x] a\n- [ ] ", caret: 14 });
     expect(continueTask("  * [ ] ab", 9)).toEqual({ text: "  * [ ] a\n  * [ ] b", caret: 18 });
+  });
+
+  it("adds an empty task above when Enter is pressed before the text of a task", () => {
+    expect(continueTask("- [ ] a\n- [ ] b", 14)).toEqual({ text: "- [ ] a\n- [ ] \n- [ ] b", caret: 21 });
   });
 
   it("ends the list on an empty task, and ignores other lines", () => {

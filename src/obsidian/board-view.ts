@@ -82,9 +82,13 @@ export class BoardView extends FileView {
     super.onload();
     this.contentEl.addClass("vb-view");
     const { metadataCache, vault } = this.app;
+    const refreshPanel = (path: string) => {
+      const folder = this.settings.unsortedFolder;
+      if (path === folder || isInFolder(path, folder) || isInFolder(folder, path)) this.refreshPanelSoon();
+    };
     const refresh = (file: TAbstractFile) => {
       this.canvas?.refreshFile(file.path);
-      this.refreshPanelSoon();
+      refreshPanel(file.path);
     };
     this.registerEvent(vault.on("modify", (file) => {
       if (file === this.file) void this.sync?.externalChange();
@@ -93,13 +97,19 @@ export class BoardView extends FileView {
     this.registerEvent(vault.on("create", refresh));
     this.registerEvent(vault.on("delete", refresh));
     // Cards that show one section of a note need the new heading positions, which come later.
-    this.registerEvent(metadataCache.on("changed", refresh));
+    this.registerEvent(metadataCache.on("changed", (file) => { this.canvas?.refreshFile(file.path, true); }));
     this.registerEvent(vault.on("rename", (file, oldPath) => {
-      this.sync?.session?.renamePath(oldPath, file.path);
+      // A card may have been waiting for a file with this name.
+      this.canvas?.refreshFile(file.path);
+      const session = this.sync?.session;
+      const before = session?.board;
+      session?.renamePath(oldPath, file.path);
+      // Drawing again would cancel a drag, and renaming a folder reports every file in it.
+      if (session?.board !== before) this.refresh();
       this.trail = this.trail.map((path) => (path === oldPath ? file.path : path));
-      this.refresh();
       this.showTrail();
-      this.refreshPanelSoon();
+      refreshPanel(oldPath);
+      refreshPanel(file.path);
     }));
   }
 
@@ -113,13 +123,13 @@ export class BoardView extends FileView {
       undo: () => { this.undo(); },
       redo: () => { this.redo(); },
       openFile: (path) => {
-        if (isBoardPath(path) && this.app.vault.getFileByPath(path)) {
-          void this.goTo(path, enterBoard(this.trail, file.path, path));
-          return;
-        }
-        // Obsidian creates missing notes, which one tap on a read-only board must not do.
-        if (this.readOnly && !this.app.vault.getFileByPath(path)) return;
-        void workspace.openLinkText(path, "", "tab");
+        const target = this.app.vault.getFileByPath(path);
+        if (target && isBoardPath(path)) void this.goTo(path, enterBoard(this.trail, file.path, path));
+        // Not by link text, which would cut off a name like "C# notes.md" at the "#".
+        else if (target) void workspace.getLeaf("tab").openFile(target);
+        // Obsidian creates missing notes and boards, which one tap on a read-only board must not do.
+        // For any other type it would create a note, such as "photo.png.md".
+        else if (!this.readOnly && /\.(md|canvas)$/.test(path)) void workspace.openLinkText(path, "", "tab");
       },
       openLink: (link, source) => void workspace.openLinkText(link, source, "tab"),
       createNote: () => { this.createFile("New note", this.app.fileManager.getNewFileParent(file.path), "md"); },
@@ -267,6 +277,11 @@ export class BoardView extends FileView {
   private async addFiles(files: TFile[], at?: Point): Promise<void> {
     const { canvas, file: board } = this;
     if (!canvas || !board || files.length === 0) return;
+    const isOpen = () => canvas === this.canvas && Boolean(this.sync?.session);
+    if (!isOpen()) {
+      new Notice("This board cannot be read, so nothing can be added to it.");
+      return;
+    }
     const undoMoves: FileMove[] = [];
     const cards = [];
     for (const file of files) {
@@ -278,10 +293,10 @@ export class BoardView extends FileView {
       }
       cards.push({ type: "file", size: await this.cardSize(file), fields: { file: file.path } });
     }
-    if (canvas === this.canvas) {
+    if (isOpen()) {
       if (cards.length > 0) canvas.add(cards, at, undoMoves);
     } else {
-      // The view switched to another board in the meantime, so there is nowhere to put the cards.
+      // The view closed or the board broke in the meantime, so there is nowhere to put the cards.
       await this.moveBack(undoMoves);
     }
   }

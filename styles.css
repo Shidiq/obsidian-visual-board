@@ -197,6 +197,12 @@
   color: var(--text-normal);
 }
 
+/* Drawing content nobody can see or read would slow down every frame on a large board. */
+.vb-node.is-offscreen > *,
+.is-far .vb-content {
+  display: none;
+}
+
 .vb-node.has-color {
   background-color: color-mix(in srgb, var(--vb-accent) 10%, var(--background-primary));
 }

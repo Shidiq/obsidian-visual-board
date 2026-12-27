@@ -85,7 +85,9 @@ export class BoardSession {
   /** Call when Obsidian renamed any file. It updates the canvas file itself, a moment later. */
   renamePath(from: string, to: string): void {
     for (const [old, current] of this.renames) if (current === from) this.renames.set(old, to);
-    this.renames.set(from, to);
+    // Names the canvas file never used must not redirect a card that uses them later.
+    const written = [this.base, this.pending].some((board) => board?.nodes.some((node) => node.file === from));
+    if (written) this.renames.set(from, to);
     this.renames.delete(to);
     const update = (board: Board) => renameFileNodes(board, new Map([[from, to]]));
     this.present = update(this.present);

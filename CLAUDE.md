@@ -61,7 +61,9 @@ Jangan ubah keputusan ini tanpa persetujuan pengguna.
 - Setiap lapisan board butuh stacking context sendiri. Tanpa itu, Column menutupi kartunya.
 - Area scroll di banyak kartu sekaligus memotong frame rate hingga setengahnya.
 - Di mobile, geser board bisa ikut membuka sidebar Obsidian. Canvas bawaan dan mode baca mencegahnya dengan `data-ignore-swipe`.
-- Nama berkas di macOS tidak membedakan huruf besar-kecil. Cek nama yang sudah dipakai lewat `vault.adapter.exists`.
+- Nama berkas di macOS tidak membedakan huruf besar-kecil. Cek nama yang sudah dipakai lewat `vault.adapter.exists`, dan pindahkan berkas dengan `rename`: salin lalu hapus akan menghapus berkasnya sendiri.
+- Isi kartu di luar layar belum tentu ada di DOM (`BoardRenderer` mengisinya saat kartu mendekati layar). Baca data dari board, bukan dari DOM.
+- `openLinkText` memotong nama berkas di `#`. Untuk berkas yang ada, pakai `leaf.openFile`.
 
 ## Perintah
 

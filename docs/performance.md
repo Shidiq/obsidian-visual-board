@@ -16,6 +16,24 @@ Board tampil sekitar 0,14 detik setelah dibuka, dan isi catatannya menyusul di s
 
 Cara ukur: event `wheel` dan `pointermove` buatan, satu per frame, dengan jarak antar-`requestAnimationFrame` sebagai lama frame. Angka 60 fps adalah batas layar ini, jadi ruang sisa di atasnya tidak terukur. Belum diuji di mesin lain atau di layar 120 Hz.
 
+## Board besar
+
+Diukur 2026-12-27 di Obsidian 1.16.2, sebelum dan sesudah isi kartu di luar layar disembunyikan. Board uji: 1.525 node dan 750 edge. Frame adalah median; 13,3 ms adalah batas layar saat pengukuran.
+
+| Skenario | Sebelum | Sesudah |
+|---|---|---|
+| Board tampil, zoom 100% | 811–848 ms | 47–54 ms |
+| Board tampil, seluruh board terlihat | 797–816 ms | 53–54 ms (isi lengkap di 447–461 ms) |
+| Pan, zoom 100% | 26,6 ms | 13,3 ms |
+| Pan, seluruh board terlihat | 40 ms | 13,4 ms |
+| Geser satu kartu | 26,7 ms | 13,4 ms |
+| Geser semua kartu | 53,4 ms | 26,7 ms |
+| 200 rename berkas yang tidak ada di board | 163 ms | 9 ms |
+
+Isi kartu baru dirender saat mendekati layar, paling lama 8 ms per frame, dan disembunyikan lagi saat menjauh. Di bawah zoom 10% isi teks tidak digambar, karena tingginya kurang dari 2 px; judul dan gambar tetap tampil. Masih ada satu frame 50–160 ms saat banyak kartu muncul sekaligus.
+
+`content-visibility: auto` justru memperlambat pan di board ini, dari 40 ms menjadi 107 ms.
+
 ## Yang pernah lambat
 
 Menggeser atau zoom dengan semua kartu terpilih hanya 35–37 fps. Penyebabnya `overflow-y: auto` di setiap kartu terpilih, yang membuat ratusan area scroll. Sekarang isi kartu hanya bisa di-scroll jika tepat satu kartu yang terpilih. CSS containment dan `content-visibility` juga dicoba, tetapi tidak mengubah angka, jadi tidak dipakai.

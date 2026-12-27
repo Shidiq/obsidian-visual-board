@@ -200,6 +200,13 @@ describe("renamed files", () => {
   });
 });
 
+it("leaves cards alone that reuse the old name of a file renamed earlier", () => {
+  const s = new BoardSession(boardOf("a"));
+  s.renamePath("Untitled.md", "Plan.md");
+  const outside = { nodes: [textNode("a"), { ...textNode("f"), type: "file", file: "Untitled.md" }], edges: [] };
+  expect(s.reconcile(serializeBoard(outside))).toEqual({ kind: "reload", disk: { ok: true, board: outside } });
+});
+
 describe("edits that also moved files", () => {
   const card = (file: string) => ({ ...textNode("f"), type: "file", file });
   /** A clip was moved from Unsorted to Boards, then its card was added. */

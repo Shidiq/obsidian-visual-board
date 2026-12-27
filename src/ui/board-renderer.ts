@@ -7,7 +7,9 @@ import { sameContent, setColor, type CardContent } from "./card-content";
 interface NodeEntry {
   node: CanvasNode;
   el: HTMLElement;
-  content: Component;
+  /** Null until the card comes near the screen for the first time, or while its content is outdated. */
+  content: Component | null;
+  visible: boolean;
 }
 
 interface EdgeEntry {
@@ -25,6 +27,9 @@ export interface Selection {
   edge: string | null;
 }
 
+/** Time to spend per frame on filling cards, which leaves room to respond to input. */
+const FILL_BUDGET = 8;
+
 /** Keeps the DOM in step with a board. Boards are immutable, so unchanged items are skipped by reference. */
 export class BoardRenderer {
   private readonly groupLayer: HTMLElement;
@@ -35,8 +40,13 @@ export class BoardRenderer {
   private readonly marker = `vb-arrow-${createId()}`;
   private readonly nodes = new Map<string, NodeEntry>();
   private readonly edges = new Map<string, EdgeEntry>();
+  /** Visible cards waiting for their content. */
+  private readonly unfilled = new Set<NodeEntry>();
+  private readonly observer: IntersectionObserver;
 
-  constructor(world: HTMLElement, private readonly content: CardContent) {
+  constructor(viewport: HTMLElement, private readonly world: HTMLElement, private readonly content: CardContent) {
+    // Card content outside the view would still slow down every frame. The margin loads it ahead of a pan.
+    this.observer = new IntersectionObserver((changes) => { this.showNearby(changes); }, { root: viewport, rootMargin: "50%" });
     this.groupLayer = world.createDiv("vb-layer");
     this.edgeLayer = world.createSvg("svg", "vb-edges");
     this.labelLayer = world.createDiv("vb-layer");
@@ -56,7 +66,8 @@ export class BoardRenderer {
     const nodes = new Map(board.nodes.filter(isCanvasNode).map((node) => [node.id, node]));
     for (const [id, entry] of this.nodes) {
       if (nodes.get(id)?.type === entry.node.type) continue;
-      this.content.removeChild(entry.content);
+      this.clear(entry);
+      this.observer.unobserve(entry.el);
       entry.el.remove();
       this.nodes.delete(id);
     }
@@ -78,9 +89,16 @@ export class BoardRenderer {
     this.renderEdges(board.edges, nodes, selection.edge);
   }
 
-  /** Redraws the cards that show a file whose content changed. */
-  refreshFile(path: string): void {
-    for (const entry of this.nodes.values()) if (entry.node.file === path) this.refill(entry);
+  /** Redraws the cards that show a file whose content changed, or only those that show a section of it. */
+  refreshFile(path: string, sectionsOnly: boolean): void {
+    for (const entry of this.nodes.values()) {
+      if (entry.node.file === path && (!sectionsOnly || entry.node.subpath)) this.refill(entry);
+    }
+  }
+
+  destroy(): void {
+    this.observer.disconnect();
+    this.unfilled.clear();
   }
 
   /** The line shown while a new edge is being dragged out. */
@@ -95,16 +113,47 @@ export class BoardRenderer {
 
   private createNode(node: CanvasNode): NodeEntry {
     const layer = node.type === "group" ? this.groupLayer : this.nodeLayer;
-    const el = layer.createDiv({ cls: "vb-node", attr: { "data-id": node.id, "data-type": node.type } });
+    const el = layer.createDiv({ cls: "vb-node is-offscreen", attr: { "data-id": node.id, "data-type": node.type } });
     place(el, node);
-    const entry = { node, el, content: this.content.fill(el, node) };
+    const entry: NodeEntry = { node, el, content: null, visible: false };
     this.nodes.set(node.id, entry);
+    this.observer.observe(el);
     return entry;
   }
 
+  private showNearby(changes: IntersectionObserverEntry[]): void {
+    for (const { target, isIntersecting } of changes) {
+      const entry = this.nodes.get((target as HTMLElement).dataset.id ?? "");
+      if (entry?.el !== target) continue;
+      entry.visible = isIntersecting;
+      entry.el.toggleClass("is-offscreen", !isIntersecting);
+      if (!isIntersecting) this.unfilled.delete(entry);
+      else if (!entry.content) this.unfilled.add(entry);
+    }
+    this.fillSome();
+  }
+
+  private fillSome(): void {
+    const end = performance.now() + FILL_BUDGET;
+    for (const entry of this.unfilled) {
+      if (performance.now() > end) {
+        this.world.win.requestAnimationFrame(() => { this.fillSome(); });
+        return;
+      }
+      this.unfilled.delete(entry);
+      entry.content = this.content.fill(entry.el, entry.node);
+    }
+  }
+
+  private clear(entry: NodeEntry): void {
+    this.unfilled.delete(entry);
+    if (entry.content) this.content.removeChild(entry.content);
+    entry.content = null;
+  }
+
   private refill(entry: NodeEntry): void {
-    this.content.removeChild(entry.content);
-    entry.content = this.content.fill(entry.el, entry.node);
+    this.clear(entry);
+    if (entry.visible) entry.content = this.content.fill(entry.el, entry.node);
   }
 
   private renderEdges(edges: JsonObject[], nodes: ReadonlyMap<unknown, CanvasNode>, selected: string | null): void {

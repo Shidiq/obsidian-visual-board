@@ -5,7 +5,7 @@ export interface Snapshot {
   at: Date;
 }
 
-type SnapshotAdapter = Pick<DataAdapter, "exists" | "list" | "mkdir" | "read" | "remove" | "write">;
+type SnapshotAdapter = Pick<DataAdapter, "exists" | "list" | "mkdir" | "read" | "remove" | "rename" | "write">;
 
 const MAX_PER_BOARD = 10;
 
@@ -47,8 +47,8 @@ export class SnapshotStore {
   async rename(from: string, to: string): Promise<void> {
     for (const { path, at } of await this.list(from)) {
       await this.adapter.mkdir(this.folder(to));
-      await this.adapter.write(`${this.folder(to)}/${at.getTime()}.canvas`, await this.read(path));
-      await this.adapter.remove(path);
+      // Copying and then removing would lose the file when both names differ only in case.
+      await this.adapter.rename(path, `${this.folder(to)}/${at.getTime()}.canvas`);
     }
   }
 

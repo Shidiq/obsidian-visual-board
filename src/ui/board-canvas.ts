@@ -3,14 +3,14 @@ import { isCanvasNode, type Board, type CanvasNode } from "../core/canvas";
 import { COLUMN, isColumn, layoutColumns } from "../core/columns";
 import { parseLink, toggleTask } from "../core/content";
 import {
-  boundsOf, contains, dragCamera, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween, resizeRect,
+  boundsOf, contains, dragCamera, edgeCurve, fitCamera, HANDLES, intersects, nearestSide, rectBetween,
   scrollIntoView, toWorld, zoomAt,
   type Camera, type Handle, type Point, type Rect, type Side, type Size,
 } from "../core/geometry";
 import { describeNode, nearestCard, nextCard, nudge } from "../core/keyboard";
 import {
-  addEdge, addNodes, createId, duplicateNodes, newNode, removeEdges, removeNodes, updateEdges, updateNodes,
-  withGroupMembers,
+  addEdge, addNodes, createId, duplicateNodes, newNode, removeEdges, removeNodes, resizeNode, updateEdges,
+  updateNodes, withGroupMembers,
 } from "../core/model";
 import type { FileMove } from "../core/session";
 import { BoardRenderer, place } from "./board-renderer";
@@ -49,6 +49,8 @@ const DRAG_THRESHOLD = 3;
 const TAP_THRESHOLD = 10;
 const OFFSET = 20;
 const ZOOM_STEP = 1.25;
+/** Below this, body text is under 2 pixels tall, and drawing it only costs time. */
+const READABLE_ZOOM = 0.1;
 const NUDGE = 10;
 const BIG_NUDGE = 50;
 const ARROWS: Record<string, Point | undefined> = {
@@ -82,7 +84,7 @@ export class BoardCanvas extends Component {
   private editor: InlineEditor | null = null;
   private spaceHeld = false;
   private view: Camera = { x: 0, y: 0, zoom: 1 };
-  /** Last pointer position over the canvas, where pasted cards go. */
+  /** Last pointer position on screen over the canvas, where pasted cards go. */
   private pointer: Point | null = null;
   /** Read-only boards: where each finger on the board was last seen. */
   private readonly fingers = new Map<number, Point>();
@@ -108,7 +110,7 @@ export class BoardCanvas extends Component {
     // Native Canvas uses the same attribute to keep pans from opening the mobile sidebars.
     if (host.readOnly) this.el.dataset.ignoreSwipe = "true";
     this.world = this.el.createDiv("vb-world");
-    this.renderer = new BoardRenderer(this.world, content);
+    this.renderer = new BoardRenderer(this.el, this.world, content);
     this.frame = this.world.createDiv("vb-frame");
     for (const handle of HANDLES) this.frame.createDiv({ cls: "vb-handle", attr: { "data-handle": handle } });
     for (const side of SIDES) this.frame.createDiv({ cls: "vb-connector", attr: { "data-side": side } });
@@ -137,6 +139,7 @@ export class BoardCanvas extends Component {
 
   override onload(): void {
     const { el } = this;
+    this.register(() => { this.renderer.destroy(); });
     this.registerDomEvent(el, "wheel", (event) => { this.onWheel(event); }, { passive: false });
     this.registerDomEvent(el, "click", (event) => { this.onClick(event); });
     // Links and images would otherwise start a browser drag and cancel ours.
@@ -183,8 +186,8 @@ export class BoardCanvas extends Component {
     this.render();
   }
 
-  refreshFile(path: string): void {
-    this.renderer.refreshFile(path);
+  refreshFile(path: string, sectionsOnly = false): void {
+    this.renderer.refreshFile(path, sectionsOnly);
   }
 
   get camera(): Camera {
@@ -195,6 +198,7 @@ export class BoardCanvas extends Component {
     this.view = camera;
     this.world.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`;
     this.frame.style.setProperty("--vb-zoom", String(camera.zoom));
+    this.world.toggleClass("is-far", camera.zoom < READABLE_ZOOM);
     this.el.style.backgroundPosition = `${camera.x}px ${camera.y}px`;
     // Keeps the dots readable: the spacing doubles each time zooming out halves it.
     const spacing = 20 * camera.zoom * 2 ** Math.max(0, Math.ceil(-Math.log2(camera.zoom)));
@@ -415,7 +419,7 @@ export class BoardCanvas extends Component {
     if (!link) return;
     event.preventDefault();
     const fields = { url: link.url, ...(link.title && { visualBoardTitle: link.title }) };
-    this.add([{ type: "link", size: LINK_SIZE, fields }], this.pointer ?? undefined);
+    this.add([{ type: "link", size: LINK_SIZE, fields }], this.pointer ? toWorld(this.view, this.pointer) : undefined);
   }
 
   private onClick(event: MouseEvent): void {
@@ -527,7 +531,12 @@ export class BoardCanvas extends Component {
 
   private openEditor(options: Omit<EditorOptions, "done">): void {
     this.finishEditing();
-    this.editor = this.addChild(new InlineEditor(this.world, { ...options, done: () => { this.finishEditing(); } }));
+    this.editor = this.addChild(new InlineEditor(this.world, {
+      ...options,
+      // Leaving a title untouched must not write, nor undo a change made elsewhere in the meantime.
+      commit: (value) => { if (options.multiline || value !== options.value) options.commit(value); },
+      done: () => { this.finishEditing(); },
+    }));
   }
 
   // Read-only navigation: one finger pans, two also zoom
@@ -580,7 +589,7 @@ export class BoardCanvas extends Component {
   }
 
   private onPointerMove(event: PointerEvent): void {
-    this.pointer = this.worldPoint(event);
+    this.pointer = this.screenPoint(event);
     const { gesture } = this;
     if (!gesture) return;
     if (event.buttons === 0) {
@@ -641,13 +650,14 @@ export class BoardCanvas extends Component {
 
   /** Shows the board that results from dragging a distance in board units; releasing commits it. */
   private change(start: PointerEvent, update: (dx: number, dy: number) => Board): Gesture {
+    // In board units, so that scrolling or zooming halfway keeps the card under the pointer.
+    const from = this.worldPoint(start);
     return {
       start,
       moved: false,
       move: (event) => {
-        const dx = Math.round((event.clientX - start.clientX) / this.view.zoom);
-        const dy = Math.round((event.clientY - start.clientY) / this.view.zoom);
-        this.preview = update(dx, dy);
+        const to = this.worldPoint(event);
+        this.preview = update(Math.round(to.x - from.x), Math.round(to.y - from.y));
         this.render();
       },
     };
@@ -667,9 +677,8 @@ export class BoardCanvas extends Component {
   }
 
   private resize(start: PointerEvent, handle: Handle): Gesture {
-    return this.change(start, (dx, dy) =>
-      layoutColumns(updateNodes(this.board, this.selection, (node) => ({ ...resizeRect(node, handle, dx, dy) }))),
-    );
+    const [id = ""] = this.selection;
+    return this.change(start, (dx, dy) => layoutColumns(resizeNode(this.board, id, handle, dx, dy)));
   }
 
   private connect(start: PointerEvent, fromSide: Side): Gesture {

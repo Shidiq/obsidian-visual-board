@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Board, CanvasNode } from "../src/core/canvas";
 import { COLUMN, layoutColumns } from "../src/core/columns";
-import { updateNodes, withGroupMembers } from "../src/core/model";
+import { resizeNode, updateNodes, withGroupMembers } from "../src/core/model";
 import { textNode } from "./helpers";
 
 const { padding, gap, minHeight } = COLUMN;
@@ -90,4 +90,23 @@ describe("layoutColumns", () => {
 it("moves column members with the column, even ones that stick out", () => {
   const b = board(column(), card("a", 220, 20), card("half", 280, 20));
   expect(withGroupMembers(b, ["col"])).toEqual(new Set(["col", "a"]));
+});
+
+describe("resizeNode", () => {
+  const start = layoutColumns(board(column(), card("a", 10, 10), card("b", 10, 80)));
+
+  it.each([["e", -200, 0], ["w", 200, 200]] as const)("keeps the cards when a column is narrowed from %s", (handle, dx, x) => {
+    const b = layoutColumns(resizeNode(start, "col", handle, dx, 0));
+    expect(get(b, "col")).toMatchObject({ x, width: 100, height: get(start, "col").height });
+    for (const id of ["a", "b"]) expect(get(b, id)).toMatchObject({ x: x + padding, y: get(start, id).y, width: 100 - 2 * padding });
+  });
+
+  it("ignores vertical drags on a column, whose height follows its cards", () => {
+    expect(layoutColumns(resizeNode(start, "col", "s", 0, -150))).toEqual(start);
+    expect(layoutColumns(resizeNode(start, "col", "n", 0, 150))).toEqual(start);
+  });
+
+  it("resizes other cards freely", () => {
+    expect(get(resizeNode(board(card("a", 0, 0)), "a", "se", 20, 30), "a")).toMatchObject({ width: 120, height: 80 });
+  });
 });

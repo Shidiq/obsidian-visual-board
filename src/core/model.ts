@@ -1,6 +1,6 @@
 import { isCanvasNode, type Board, type CanvasNode, type JsonObject } from "./canvas";
-import { isMember } from "./columns";
-import type { Point, Side, Size } from "./geometry";
+import { COLUMN, isColumn, isMember } from "./columns";
+import { resizeRect, type Handle, type Point, type Side, type Size } from "./geometry";
 
 /** Every function returns a new board and leaves its input untouched, which undo relies on. */
 
@@ -49,6 +49,18 @@ export function withGroupMembers(board: Board, ids: Iterable<string>): Set<strin
   const groups = nodes.filter((node) => node.type === "group" && selected.has(node.id));
   const members = nodes.filter((node) => groups.some((group) => isMember(group, node)));
   return new Set([...selected, ...members.map((node) => node.id)]);
+}
+
+/** A column keeps its cards however narrow it gets. Its height follows from them. */
+export function resizeNode(board: Board, id: string, handle: Handle, dx: number, dy: number): Board {
+  const node = board.nodes.filter(isCanvasNode).find((candidate) => candidate.id === id);
+  if (!node) return board;
+  const rect = resizeRect(node, handle, dx, isColumn(node) ? 0 : dy);
+  const resized = updateNodes(board, [id], () => ({ ...rect }));
+  if (!isColumn(node)) return resized;
+  const members = withGroupMembers(board, [id]);
+  members.delete(id);
+  return updateNodes(resized, members, () => ({ x: rect.x + COLUMN.padding, width: rect.width - 2 * COLUMN.padding }));
 }
 
 export function renameFileNodes(board: Board, renames: ReadonlyMap<unknown, string>): Board {

@@ -71,8 +71,9 @@ export class UnsortedPanel extends Component {
     item.createDiv({ cls: "vb-unsorted-name", text: file.extension === "md" ? file.basename : file.name });
     const add = item.createEl("button", { cls: "clickable-icon", attr: { "aria-label": `Add ${file.basename} to the board` } });
     setIcon(add, "plus");
-    add.onclick = () => { this.host.add(file); };
-    item.ondblclick = () => { this.host.open(file); };
+    // The second click of a double click would add the file again.
+    add.onclick = ({ detail }) => { if (detail < 2) this.host.add(file); };
+    item.ondblclick = ({ target }) => { if (!add.contains(target as Node)) this.host.open(file); };
     item.ondragstart = ({ dataTransfer }) => {
       if (!dataTransfer) return;
       // The same address the file explorer uses, so the board needs one drop handler.
